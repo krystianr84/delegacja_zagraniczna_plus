@@ -1,0 +1,77 @@
+param([string]$File = (Join-Path $PSScriptRoot "..\wydanie\Kalkulator_delegacji_krajowej.xlsx"))
+# Testy regresji kalkulatora krajowego (build_krajowa.py) na pliku z przykładowymi danymi (domyślnie wydanie/). Plik nie jest zapisywany.
+# Każdy przypadek: zmiany danych (-Set jak w verify.ps1), oczekiwany początek komunikatu kontroli E1 i kwoty (tekst jak w polskim Excelu;
+# dieta 0 wyświetla się jako „-”). Kod wyjścia 1, gdy którykolwiek przypadek się nie zgadza. Nie wymaga internetu.
+$OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8
+$File = [IO.Path]::GetFullPath($File)
+$L = Get-Content (Join-Path $PSScriptRoot "layout_krajowa.json") -Raw -Encoding utf8 | ConvertFrom-Json
+$W = $L.WYJ; $P = $L.POW; $E0 = $L.E0
+$S = "F$E0"; $O = "G$E0"; $K = "H$E0"   # śniadania, obiady, kolacje (etap 1)
+# podróż jednodniowa od 06:00 bez godzin przyjazdu/wyjazdu i bez posiłków; czas ustawia $P
+$dzien = "D$E0=;E$E0=;$S=0;$W=2026-11-03 06:00"
+$noc = "C$($L.KO0 + 2)"
+$przypadki = @(
+    @{ N = "przykład z build_krajowa.py (Gdańsk, 61,5 h, 2 śniadania)"; Set = ""; E1 = "OK"; Dieta = "112,50"; Ogolem = "592,50"; Slownie = "pięćset dziewięćdziesiąt dwa złote i 50/100" },
+    @{ N = "7 h 59 min → brak diety"; Set = "$dzien;$P=2026-11-03 13:59"; E1 = "OK"; Dieta = "-" },
+    @{ N = "8 h → 50% (próg włącznie)"; Set = "$dzien;$P=2026-11-03 14:00"; E1 = "OK"; Dieta = "22,50" },
+    @{ N = "12 h → 50% (próg włącznie)"; Set = "$dzien;$P=2026-11-03 18:00"; E1 = "OK"; Dieta = "22,50" },
+    @{ N = "12 h 01 min → 100%"; Set = "$dzien;$P=2026-11-03 18:01"; E1 = "OK"; Dieta = "45,00" },
+    @{ N = "24 h → 1 dieta"; Set = "$dzien;$P=2026-11-04 06:00"; E1 = "OK"; Dieta = "45,00" },
+    @{ N = "1 doba + 8 h → 1,5 diety"; Set = "$dzien;$P=2026-11-04 14:00"; E1 = "OK"; Dieta = "67,50" },
+    @{ N = "1 doba + 8 h 01 min → 2 diety"; Set = "$dzien;$P=2026-11-04 14:01"; E1 = "OK"; Dieta = "90,00" },
+    @{ N = "10 h z obiadem → 0 (50% − 50%)"; Set = "$dzien;$P=2026-11-03 16:00;$O=1"; E1 = "OK"; Dieta = "-" },
+    @{ N = "10 h ze śniadaniem → 11,25"; Set = "$dzien;$P=2026-11-03 16:00;$S=1"; E1 = "OK"; Dieta = "11,25" },
+    @{ N = "13 h, całodzienne wyżywienie → 0"; Set = "$dzien;$P=2026-11-03 19:00;$S=1;$O=1;$K=1"; E1 = "OK"; Dieta = "-" },
+    @{ N = "podróż do miejscowości zamieszkania → 0"; Set = "$($L.ZAMIESZK)=tak"; E1 = "OK"; Dieta = "-"; Ogolem = "480,00" },
+    @{ N = "przejazd powrotny w ogółem i druku"; Set = "J$($L.RET)=150"; E1 = "OK"; Dieta = "112,50"; Ogolem = "742,50" },
+    @{ N = "tekst zamiast daty"; Set = "$W=abc"; E1 = "Niepoprawna data" },
+    @{ N = "brak wyjazdu"; Set = "$W="; E1 = "Uzupełnij wyjazd" },
+    @{ N = "powrót przed wyjazdem"; Set = "$P=2026-11-02 10:00"; E1 = "Powrót musi być po wyjeździe" },
+    @{ N = "brak miejscowości docelowej"; Set = "C$E0="; E1 = "Wpisz miejscowość docelową" },
+    @{ N = "pusty wiersz między miejscowościami"; Set = "C$($E0 + 2)=Gdynia"; E1 = "Nie zostawiaj pustego wiersza" },
+    @{ N = "przyjazd przed wyjazdem z domu"; Set = "D$E0=2026-11-03 05:00"; E1 = "Przyjazd i wyjazd muszą być w kolejności" },
+    @{ N = "więcej posiłków niż dób"; Set = "$S=4"; E1 = "Więcej posiłków niż dni" },
+    @{ N = "słownie: pusty druk → puste pole"; Set = "$W=;$P=;C$E0=;D$E0=;E$E0=;$S=;$noc="; E1 = "Uzupełnij wyjazd"; Slownie = "" }
+)
+$x = New-Object -ComObject Excel.Application
+$x.DisplayAlerts = $false
+$bledy = 0
+try {
+    foreach ($p in $przypadki) {
+        $wb = $x.Workbooks.Open($File, 0, $true)
+        try {
+            $k = $wb.Worksheets.Item("Kalkulator")
+            if ($p.Set) { foreach ($kv in $p.Set.Split(";")) { $a, $v = $kv.Split("=", 2); if ($a -match "^(.+)!(.+)$") { $wb.Worksheets.Item($Matches[1]).Range($Matches[2]).Formula = $v } else { $k.Range($a).Formula = $v } } }
+            $x.CalculateFull()
+            $wynik = @()
+            $e1 = $k.Range("E1").Text
+            if (-not $e1.StartsWith($p.E1)) { $wynik += "kontrola: '$e1', oczekiwano '$($p.E1)...'" }
+            $dieta = $k.Range("L$($L.R0)").Text
+            if ($p.Dieta -and $dieta -ne $p.Dieta) { $wynik += "dieta: '$dieta', oczekiwano '$($p.Dieta)'  ($($k.Range("B$($L.RN)").Text))" }
+            $d = $wb.Worksheets.Item("Delegacja")
+            $og = $L.OG
+            if ($p.Ogolem) {
+                $ok = $k.Range("C$($L.KT)").Text
+                if ($ok -ne $p.Ogolem) { $wynik += "ogółem: $ok, oczekiwano $($p.Ogolem)" }
+                $og2 = $d.Range("I$og").Text
+                if ($og2 -ne $p.Ogolem) { $wynik += "Delegacja ogółem: $og2, oczekiwano $($p.Ogolem)" }
+            }
+            if ($p.ContainsKey("Slownie")) {
+                $sl = [string]$d.Range("I$($og + 1)").Value2
+                if ($sl -ne $p.Slownie) { $wynik += "słownie: '$sl', oczekiwano '$($p.Slownie)'" }
+            }
+            if ($p.E1 -eq "OK") {   # przy poprawnych danych żaden arkusz nie może mieć błędu #... (Value2: błąd = Int32)
+                foreach ($ws in $wb.Worksheets) {
+                    $ur = $ws.UsedRange; $v = $ur.Value2
+                    if ($v -isnot [array]) { continue }
+                    for ($i = 1; $i -le $v.GetLength(0); $i++) { for ($j = 1; $j -le $v.GetLength(1); $j++) {
+                        if ($v[$i, $j] -is [int]) { $wynik += "$($ws.Name)!$($ur.Cells.Item($i, $j).Address(0,0)) = $($ur.Cells.Item($i, $j).Text)" }
+                    } }
+                }
+            }
+            if ($wynik) { $bledy++; "BŁĄD  $($p.N)"; $wynik | ForEach-Object { "      $_" } } else { "OK    $($p.N)" }
+        } finally { $wb.Close($false) }
+    }
+} finally { $x.Quit() }
+if ($bledy) { "Nie przeszło: $bledy z $($przypadki.Count)"; exit 1 }
+"Wszystkie testy przeszły ($($przypadki.Count))."

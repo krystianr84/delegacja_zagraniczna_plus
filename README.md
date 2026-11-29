@@ -10,6 +10,7 @@ Kalkulator diety z tytułu zagranicznej podróży służbowej. Działa w Excelu 
 - **Waluta i stawka diety wynikają z kraju.** Dane obejmują 120 państw z załącznika do rozporządzenia.
 - **Do 5 krajów w jednej podróży**, dla każdego dieta liczona osobno, z potrąceniami za zapewnione posiłki.
 - **Druk delegacji i raport** gotowe do wydruku na A4.
+- **Osobny kalkulator delegacji krajowej** – dieta 45 zł wg § 7 rozporządzenia, ten sam druk delegacji, bez internetu (zobacz [Delegacja krajowa](#delegacja-krajowa)).
 
 ## ⬇️ Pobierz
 
@@ -17,6 +18,13 @@ Kalkulator diety z tytułu zagranicznej podróży służbowej. Działa w Excelu 
 |---|---|
 | **[Kalkulator z przykładem](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases/latest/download/Kalkulator_delegacji_zagranicznej.xlsx)** | Na początek – fikcyjne dane („Jan Kowalski”, Niemcy + Austria) pokazują, jak działa kalkulator. Nadpisz je własnymi. Liczby z tego przykładu są rozpisane w sekcji [Przykład krok po kroku](#przykład-krok-po-kroku). |
 | **[Pusty szablon](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases/latest/download/Kalkulator_delegacji_zagranicznej_pusty.xlsx)** | Do codziennej pracy – te same arkusze i formuły, bez przykładowych danych. |
+
+**Delegacja krajowa** (osobny plik, opis w sekcji [Delegacja krajowa](#delegacja-krajowa)):
+
+| Plik | Dla kogo |
+|---|---|
+| **[Kalkulator krajowy z przykładem](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases/latest/download/Kalkulator_delegacji_krajowej.xlsx)** | Fikcyjne dane („Jan Kowalski”, Poznań → Gdańsk) – pokazują, jak działa kalkulator. |
+| **[Pusty szablon krajowy](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases/latest/download/Kalkulator_delegacji_krajowej_pusty.xlsx)** | Do codziennej pracy – bez przykładowych danych. |
 
 Najnowsza wersja, bez instalacji. Starsze wersje i opis zmian: [Wydania](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases) i [historia zmian](CHANGELOG.md).
 
@@ -85,8 +93,8 @@ Liczbę śniadań, obiadów i kolacji **zapewnionych** w danym kraju (np. śniad
 **Jak usunąć przykładowe dane?**
 Najprościej pobierz [pusty szablon](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases/latest/download/Kalkulator_delegacji_zagranicznej_pusty.xlsx). W pliku z przykładem kliknij żółte pole i naciśnij `Delete` (kilka pól naraz zaznaczysz z `Ctrl`). Jeśli zaznaczenie obejmie też zablokowaną komórkę, Excel odmówi – wtedy zaznacz same żółte pola. Formuł nie skasujesz, bo są chronione.
 
-**Kalkulator nie liczy diety krajowej, kilometrówki ani ryczałtów**
-Tak, to celowe. Liczona jest tylko dieta zagraniczna. Pozostałe koszty wpisuje się gotowymi kwotami w sekcji 5 – trafiają na druk delegacji i do kwoty ogółem.
+**Kalkulator nie liczy kilometrówki ani ryczałtów**
+Tak, to celowe. Liczona jest tylko dieta (zagraniczna, a w osobnym pliku – [krajowa](#delegacja-krajowa)). Pozostałe koszty wpisuje się gotowymi kwotami – trafiają na druk delegacji i do kwoty ogółem.
 
 ## Zasady obliczeń
 
@@ -121,6 +129,32 @@ Dieta razem: 215,53 EUR = **930,46 PLN**. Do tego noclegi 380 EUR × 4,3171 = 1 
 **Przypadek kontrolny**: Węgry, 28.09.2026 12:00 → 02.10.2026 16:00, bez posiłków, kurs z 08.10.2026 → **4 dni 4 godz. 0 min, 190,67 EUR, 834,92 PLN** (kurs 4,3789, tabela 196/A/NBP/2026).
 
 **Aktualność stawek:** stawki diet są w arkuszu **Kraje**. Po zmianie przepisów można je tam poprawić (po wyłączeniu ochrony arkusza) albo pobrać nową wersję kalkulatora. W 2026 r. był projekt podwyżki stawek – sprawdź, czy weszła w życie.
+
+## Delegacja krajowa
+
+Plik `Kalkulator_delegacji_krajowej.xlsx` liczy dietę za podróż służbową na terenie Polski i wypełnia ten sam druk delegacji. Nie pobiera kursów, więc **nie potrzebuje internetu**. Wymaga Excela z Microsoft 365 albo Excela 2024 na Windows.
+
+![Kalkulator diety krajowej](docs/kalkulator-krajowy.png)
+
+1. **Sekcja 1** – dane polecenia wyjazdu oraz **wyjazd i powrót** (data i godzina). Od wyjazdu do powrotu liczy się dieta. Pole „Do miejscowości zamieszkania?” ustaw na „tak”, jeśli delegacja jest do miejscowości, w której pracownik mieszka – wtedy dieta nie przysługuje.
+2. **Sekcja 2** – miejscowości docelowe z godzinami przyjazdu i wyjazdu (do druku), zapewnione posiłki i koszty przejazdów (wiersz „Powrót” = przejazd powrotny).
+3. **Sekcja 4** – ryczałty, noclegi i inne wydatki kwotami. Obok są podpowiedzi z limitami wg rozporządzenia (ryczałt za nocleg 150% diety, limit hotelu 20 × dieta, ryczałt na dojazdy 20% diety za dobę).
+
+Zasady (§ 7 rozporządzenia MPiPS z 29.01.2013, t.j. Dz.U. 2023 poz. 2190):
+
+| Czas podróży | Dieta |
+|---|---|
+| do 1 doby: mniej niż 8 h | nie przysługuje |
+| do 1 doby: od 8 do 12 h | 50% (22,50 zł) |
+| do 1 doby: ponad 12 h | 100% (45 zł) |
+| ponad dobę: każda pełna doba | 100% |
+| ponad dobę: niepełna doba do 8 h / ponad 8 h | 50% / 100% |
+
+Zapewnione bezpłatnie posiłki pomniejszają dietę: śniadanie 25%, obiad 50%, kolacja 25% stawki 45 zł. Dieta nie spada poniżej zera, a przy całodziennym wyżywieniu nie przysługuje.
+
+**Przykład z pliku:** wyjazd z Poznania 03.11.2026 06:00, powrót 05.11.2026 19:30 = 61 h 30 min = 2 doby + 13 h 30 min (ponad 8 h → pełna dieta), czyli 3 diety × 45 zł = 135,00 zł. Potrącenie za 2 śniadania w hotelu: 2 × 25% × 45 zł = 22,50 zł. **Należna dieta: 112,50 zł.** Z noclegami 480 zł ogółem do rozliczenia **592,50 zł**.
+
+Stawka diety i procenty za posiłki są w arkuszu **Parametry**. Firma spoza sfery budżetowej może w regulaminie ustalić wyższą dietę, ale nie niższą niż z rozporządzenia.
 
 ## Zgłoś błąd albo pomysł
 

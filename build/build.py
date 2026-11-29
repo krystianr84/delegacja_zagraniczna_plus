@@ -1,85 +1,19 @@
 import json, os, sys, datetime as dt
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side, Protection
+from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.comments import Comment
+from wspolne import *
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 PUSTY = "--pusty" in sys.argv[1:]   # pusty szablon: bez przykładowych danych (zostają tylko wartości domyślne)
 OUT = ARGS[0] if ARGS else os.path.join(HERE, "..", "Kalkulator_delegacji_zagranicznej.xlsx")
-WERSJA, WERSJA_DATA = "2.5", "09.10.2026"
+WERSJA, WERSJA_DATA = "2.6", "29.11.2026"
 kraje = json.load(open(os.path.join(HERE, "kraje.json"), encoding="utf-8"))
 WALUTY = ["EUR", "USD", "AUD", "DKK", "JPY", "CAD", "NOK", "CHF", "SEK", "GBP"]
 F = {}  # formuły wpisywane później przez Excel (Formula2)
-
-FONT = "Arial"
-f_norm = Font(name=FONT, size=10)
-f_bold = Font(name=FONT, size=10, bold=True)
-f_title = Font(name=FONT, size=16, bold=True, color="1F3864")
-f_sub = Font(name=FONT, size=9, italic=True, color="595959")
-f_sec = Font(name=FONT, size=11, bold=True, color="FFFFFF")
-f_hdr = Font(name=FONT, size=9, bold=True, color="1F3864")
-f_in = Font(name=FONT, size=10, color="0000FF")
-f_link = Font(name=FONT, size=10, color="008000")
-f_note = Font(name=FONT, size=8, italic=True, color="7F7F7F")
-f_total = Font(name=FONT, size=11, bold=True)
-fill_sec = PatternFill("solid", start_color="1F3864")
-fill_hdr = PatternFill("solid", start_color="D9E1F2")
-fill_in = PatternFill("solid", start_color="FFF2CC")
-fill_tot = PatternFill("solid", start_color="E2EFDA")
-thin = Side(style="thin", color="BFBFBF")
-box = Border(left=thin, right=thin, top=thin, bottom=thin)
-wrap_c = Alignment(horizontal="center", vertical="center", wrap_text=True)
-DT = "dd.mm.yyyy hh:mm"
-D = "dd.mm.yyyy"
-M2 = '#,##0.00;-#,##0.00;"-"'
-M4 = '#,##0.0000##;-#,##0.0000##;"-"'
-
-
-def sec(ws, row, text, last="O"):
-    ws[f"B{row}"] = text
-    for c in ws[f"B{row}:{last}{row}"][0]:
-        c.fill = fill_sec
-        c.font = f_sec
-    ws.row_dimensions[row].height = 20
-
-
-def hdr(ws, row, cols, labels, height=42):
-    for c, l in zip(cols, labels):
-        x = ws[f"{c}{row}"]
-        x.value = l
-        x.font = f_hdr
-        x.fill = fill_hdr
-        x.alignment = wrap_c
-        x.border = box
-    ws.row_dimensions[row].height = height
-
-
-def inp(cell, value=None, fmt=None):
-    if value is not None:
-        cell.value = value
-    cell.font = f_in
-    cell.fill = fill_in
-    cell.border = box
-    cell.protection = Protection(locked=False)
-    if fmt:
-        cell.number_format = fmt
-
-
-def out(cell, fmt=None, bold=False):
-    cell.font = f_bold if bold else f_norm
-    cell.border = box
-    if fmt:
-        cell.number_format = fmt
-
-
-def note(ws, ref, text):
-    ws[ref] = text
-    ws[ref].font = f_note
-    ws[ref].alignment = Alignment(vertical="center", wrap_text=False)
-
 
 wb = Workbook()
 kal = wb.active
@@ -90,11 +24,7 @@ par = wb.create_sheet("Parametry")
 ins = wb.create_sheet("Instrukcja")
 rap = wb.create_sheet("Raport")
 dele = wb.create_sheet("Delegacja")
-for ws in wb.worksheets:
-    ws.sheet_view.showGridLines = False
-    for row in ws.iter_rows(min_row=1, max_row=120, max_col=22):
-        for c in row:
-            c.font = f_norm
+przygotuj_arkusze(wb)
 
 
 # ---------------- Parametry ----------------
@@ -165,7 +95,6 @@ F["'Kursy NBP'!C5"] = f'=IF(C4="","",C4-IF(Kalkulator!{TRYB}="w dniu daty kursu"
 hdr(kur, 7, "BCDEFGHI", ["Waluta", "Kurs średni (PLN za 1 jedn.)", "Data notowania", "Nr tabeli NBP",
                          "Kurs ręczny (opcjonalnie)", "Data notowania (ręcznie)", "Nr tabeli (ręcznie)", "Źródło kursu"], 42)
 KRS0, KRS1 = 8, 7 + len(WALUTY)
-ymd = lambda d: f'YEAR({d})&"-"&RIGHT("0"&MONTH({d}),2)&"-"&RIGHT("0"&DAY({d}),2)'
 for i, w in enumerate(WALUTY):
     r = KRS0 + i
     kur[f"B{r}"] = w
@@ -257,12 +186,7 @@ kal["B1"] = "Kalkulator diety zagranicznej"
 kal["B1"].font = f_title
 kal["B2"] = f"ver. {WERSJA} ({WERSJA_DATA}) · wg rozporządzenia MPiPS z 29.01.2013 (t.j. Dz.U. 2023 poz. 2190) · kursy NBP pobierane automatycznie"
 kal["B2"].font = f_sub
-kal["D1"] = "Kontrola danych:"
-kal["D1"].font = f_bold
-kal["D1"].alignment = Alignment(horizontal="right", vertical="center")
-kal.merge_cells("E1:H1")
-kal["E1"].font = f_bold
-kal["E1"].alignment = Alignment(vertical="center")
+kontrola_e1(kal)
 
 sec(kal, 4, "1. Dane podróży i polecenia wyjazdu", "N")
 dane = [  # (adres, etykieta, przykład, format, podpowiedź)
@@ -333,7 +257,6 @@ for i in range(ETAPY):
     for c, v, fm in zip("CDEFGHIJ", vals, [None, DT, "0", "0", "0", None, DT, DT]):
         inp(kal[f"{c}{r}"], v, fm)
         kal[f"{c}{r}"].alignment = Alignment(horizontal="center")
-fill_off = PatternFill("solid", start_color="F2F2F2")
 kal[f"B{RET}"] = "Powrót"
 kal[f"C{RET}"] = "Polska"
 for c in "BCEFGHIJ":
@@ -466,19 +389,7 @@ F["Kalkulator!E1"] = (
     # kurs ręczny bez daty notowania lub nr tabeli (Raport drukuje oba)
     f'IF(SUMPRODUCT(({KRF}<>"")*((({KRG}="")+({KRH}=""))>0))>0,"Kurs ręczny: uzupełnij datę notowania i nr tabeli (arkusz Kursy NBP)",'
     f'IF(COUNTIF(M{R0}:M{R1},"brak kursu")>0,"Brak kursu NBP – sprawdź datę kursu i internet albo wpisz kurs ręcznie (arkusz Kursy NBP)","OK")))))))))))')
-kal.conditional_formatting.add("E1:H1", FormulaRule(formula=['$E$1="OK"'], fill=PatternFill("solid", start_color="C6EFCE"), font=Font(name=FONT, bold=True, color="006100")))
-kal.conditional_formatting.add("E1:H1", FormulaRule(formula=['$E$1<>"OK"'], fill=PatternFill("solid", start_color="FFC7CE"), font=Font(name=FONT, bold=True, color="9C0006")))
-
-
-def dv(ws, formula, ref, prompt=None):
-    v = DataValidation(type="list", formula1=formula, allow_blank=True, showErrorMessage=True,
-                       errorTitle="Niepoprawna wartość", error="Wybierz wartość z listy.")
-    if prompt:
-        v.promptTitle, v.prompt, v.showInputMessage = "Podpowiedź", prompt, True
-    ws.add_data_validation(v)
-    for x in ref.split():
-        v.add(x)
-
+kontrola_e1_kolory(kal)
 
 dv(kal, '"dzień przed datą kursu,w dniu daty kursu"', TRYB)
 WAL_LIST = '"' + ",".join(["PLN"] + WALUTY) + '"'
@@ -508,90 +419,37 @@ KAFLE = [("I", "J", f'="Do wypłaty – dieta"&IF($E$1<>"OK","",IFERROR(" ("&TEX
           f"=M{RS}"),
          ("K", "L", '="Wydatki (z zaliczki na wydatki)"', f"=F{KT}-M{RS}"),
          ("M", "N", '="Ogółem do rozliczenia"', f"=F{KT}")]
-for c0, c1, lab, wart in KAFLE:
-    kal.merge_cells(f"{c0}1:{c1}1")
-    kal.merge_cells(f"{c0}2:{c1}2")
-    F[f"Kalkulator!{c0}1"] = lab
-    F[f"Kalkulator!{c0}2"] = f'=IF($E$1<>"OK","—",{wart[1:]})'   # przy błędnych danych nie pokazuj kwot
-    for c in kal[f"{c0}1:{c1}1"][0]:
-        c.fill = fill_sec
-        c.font = Font(name=FONT, size=9, bold=True, color="FFFFFF")
-        c.alignment = Alignment(horizontal="center", vertical="center", shrink_to_fit=True)
-    for c in kal[f"{c0}2:{c1}2"][0]:
-        c.fill = fill_tot
-        c.font = Font(name=FONT, size=15, bold=True, color="1F3864")
-        c.alignment = Alignment(horizontal="center", vertical="center")
-        c.number_format = '#,##0.00 "zł"'
-    kal[f"{c0}1"].border = Border(left=Side(style="medium", color="FFFFFF"))
-    kal[f"{c0}2"].border = Border(left=Side(style="medium", color="FFFFFF"))
-kal.row_dimensions[1].height = 18
-kal.row_dimensions[2].height = 30
+kafelki(kal, F, KAFLE)
 
 # --- pola wymagane (pomarańczowa ramka) i legenda kolorów ---
-ORANGE = "ED7D31"
-o_m = Side(style="medium", color=ORANGE)
-
-
-def wymagane(ref):
-    """Gruba pomarańczowa ramka wokół pola (także scalonego)."""
-    rows = list(kal[ref if ":" in ref else f"{ref}:{ref}"])
-    for i, row in enumerate(rows):
-        for j, c in enumerate(row):
-            b = c.border
-            c.border = Border(left=o_m if j == 0 else b.left, right=o_m if j == len(row) - 1 else b.right,
-                              top=o_m if i == 0 else b.top, bottom=o_m if i == len(rows) - 1 else b.bottom)
-
-
 for ref in (f"{DKURS}:{chr(ord(DKURS[0]) + 1)}{DKURS[1:]}", f"C{E0}", f"D{E0}", f"D{RET}"):
-    wymagane(ref)
+    wymagane(kal, ref)
 # data wjazdu w kolejnych etapach jest wymagana dopiero po wybraniu kraju
-o_t = Side(style="thin", color=ORANGE)
 kal.conditional_formatting.add(f"D{E0+1}:D{E1}", FormulaRule(formula=[f'$C{E0+1}<>""'], border=Border(left=o_t, right=o_t, top=o_t, bottom=o_t)))
-kal["B3"] = "Legenda:"
-kal["B3"].font = f_sub
-kal["B3"].alignment = Alignment(horizontal="right", vertical="center")
-for ref, txt_, styl in (("C3", "wymagane", "req"), ("D3", "do wpisania (opcjonalne)", "opt"), ("E3", "liczy się samo", "out"),
-                        ("F3", "błąd w danych", "err")):
-    c = kal[ref]
-    c.value = txt_
-    c.font = Font(name=FONT, size=8, color="0000FF" if styl in ("req", "opt") else ("9C0006" if styl == "err" else "000000"))
-    c.alignment = Alignment(horizontal="center", vertical="center")
-    c.fill = {"req": fill_in, "opt": fill_in, "out": PatternFill(fill_type=None), "err": PatternFill("solid", start_color="FFC7CE")}[styl]
-    c.border = Border(left=o_m, right=o_m, top=o_m, bottom=o_m) if styl == "req" else box
-kal.row_dimensions[3].height = 16
+legenda(kal)
 
 # --- podświetlenie komórek z błędem (czerwone; reguły dodane przed wyszarzaniem, więc mają pierwszeństwo) ---
-p_err = PatternFill("solid", start_color="FFC7CE", end_color="FFC7CE")
-f_err = Font(name=FONT, bold=True, color="9C0006")
-
-
-def blad(rng, formula):
-    kal.conditional_formatting.add(rng, FormulaRule(formula=[formula], fill=p_err, font=f_err))
-
-
 nast = f'IF(AND($C{E0+1}<>"",$D{E0+1}<>""),$D{E0+1},$D${RET})'   # wjazd do kolejnego kraju albo powrót przez granicę
-blad(f"C{E0}", f'$C{E0}=""')
-blad(f"C{E0+1}:C{E1-1}", f'AND($C{E0+1}="",COUNTIF($C{E0+2}:$C${E1},"?*")>0)')   # pusty etap między krajami
-blad(f"D{E0}:D{RET}", f'ISTEXT($D{E0})')
-blad(f"I{E0}:J{E1}", f'ISTEXT(I{E0})')
+blad(kal, f"C{E0}", f'$C{E0}=""')
+blad(kal, f"C{E0+1}:C{E1-1}", f'AND($C{E0+1}="",COUNTIF($C{E0+2}:$C${E1},"?*")>0)')   # pusty etap między krajami
+blad(kal, f"D{E0}:D{RET}", f'ISTEXT($D{E0})')
+blad(kal, f"I{E0}:J{E1}", f'ISTEXT(I{E0})')
 for a in (WYJ, POW, DKURS):
-    blad(f"{a}:{chr(ord(a[0]) + 1)}{a[1:]}", f'ISTEXT(${a[0]}${a[1:]})')
-blad(f"{DPOL}:G{DPOL[1:]}", f'ISTEXT(${DPOL[0]}${DPOL[1:]})')
-blad(f"E{E0}:G{E1}", f'AND($C{E0}<>"",N(E{E0})>IFERROR(ROUNDUP($I{R0},0),1E9))')   # więcej posiłków niż dób
-blad(f"D{E0}:D{E1}", f'AND($C{E0}<>"",$D{E0}="")')
-blad(f"D{E0+1}:D{E1}", f'AND($C{E0+1}<>"",$D{E0+1}<>"",$D{E0+1}<=$D{E0})')
-blad(f"D{RET}", f'AND($C${E0}<>"",OR($D${RET}="",$D${RET}<=MAX($D${E0}:$D${E1})))')
-blad(f"{DKURS}:{chr(ord(DKURS[0]) + 1)}{DKURS[1:]}", f'${DKURS[0]}${DKURS[1:]}=""')
-blad(f"{WYJ}:{chr(ord(WYJ[0]) + 1)}{WYJ[1:]}", f'AND(${WYJ[0]}${WYJ[1:]}<>"",$D${E0}<>"",${WYJ[0]}${WYJ[1:]}>$D${E0})')
-blad(f"{POW}:{chr(ord(POW[0]) + 1)}{POW[1:]}", f'AND(${POW[0]}${POW[1:]}<>"",$D${RET}<>"",${POW[0]}${POW[1:]}<$D${RET})')
-blad(f"I{E0}:I{E1}", f'AND($I{E0}<>"",$D{E0}<>"",OR($I{E0}<$D{E0},$I{E0}>{nast}))')
-blad(f"J{E0}:J{E1}", f'AND($J{E0}<>"",OR($J{E0}<IF($I{E0}<>"",$I{E0},$D{E0}),$J{E0}>{nast}))')
-blad(f"M{E0}:M{RET}", f'$N{E0}="brak kursu"')
-blad(f"D{KO0}:D{KO1}", f'$F{KO0}="brak kursu"')
+    blad(kal, f"{a}:{chr(ord(a[0]) + 1)}{a[1:]}", f'ISTEXT(${a[0]}${a[1:]})')
+blad(kal, f"{DPOL}:G{DPOL[1:]}", f'ISTEXT(${DPOL[0]}${DPOL[1:]})')
+blad(kal, f"E{E0}:G{E1}", f'AND($C{E0}<>"",N(E{E0})>IFERROR(ROUNDUP($I{R0},0),1E9))')   # więcej posiłków niż dób
+blad(kal, f"D{E0}:D{E1}", f'AND($C{E0}<>"",$D{E0}="")')
+blad(kal, f"D{E0+1}:D{E1}", f'AND($C{E0+1}<>"",$D{E0+1}<>"",$D{E0+1}<=$D{E0})')
+blad(kal, f"D{RET}", f'AND($C${E0}<>"",OR($D${RET}="",$D${RET}<=MAX($D${E0}:$D${E1})))')
+blad(kal, f"{DKURS}:{chr(ord(DKURS[0]) + 1)}{DKURS[1:]}", f'${DKURS[0]}${DKURS[1:]}=""')
+blad(kal, f"{WYJ}:{chr(ord(WYJ[0]) + 1)}{WYJ[1:]}", f'AND(${WYJ[0]}${WYJ[1:]}<>"",$D${E0}<>"",${WYJ[0]}${WYJ[1:]}>$D${E0})')
+blad(kal, f"{POW}:{chr(ord(POW[0]) + 1)}{POW[1:]}", f'AND(${POW[0]}${POW[1:]}<>"",$D${RET}<>"",${POW[0]}${POW[1:]}<$D${RET})')
+blad(kal, f"I{E0}:I{E1}", f'AND($I{E0}<>"",$D{E0}<>"",OR($I{E0}<$D{E0},$I{E0}>{nast}))')
+blad(kal, f"J{E0}:J{E1}", f'AND($J{E0}<>"",OR($J{E0}<IF($I{E0}<>"",$I{E0},$D{E0}),$J{E0}>{nast}))')
+blad(kal, f"M{E0}:M{RET}", f'$N{E0}="brak kursu"')
+blad(kal, f"D{KO0}:D{KO1}", f'$F{KO0}="brak kursu"')
 
 # wyszarzanie nieużywanych etapów: wiersz uaktywnia się po wybraniu kraju w poprzednim
-f_off = Font(name=FONT, color="BFBFBF")
-p_off = PatternFill("solid", start_color="F2F2F2", end_color="F2F2F2")
 kal.conditional_formatting.add(f"B{E0+1}:C{E1}", FormulaRule(formula=[f'$C{E0}=""'], fill=p_off, font=f_off))
 kal.conditional_formatting.add(f"D{E0}:N{E1}", FormulaRule(formula=[f'$C{E0}=""'], fill=p_off, font=f_off))
 kal.conditional_formatting.add(f"B{R0}:M{R1}", FormulaRule(formula=[f'$C{E0}=""'], font=f_off))
@@ -695,7 +553,6 @@ for i in range(ETAPY):
 VW = f"Kalkulator!$B${V0+2}:$B${V0+1+len(WALUTY)}"
 VK = f"Kalkulator!$C${V0+2}:$C${V0+1+len(WALUTY)}"
 VR = f"Kalkulator!$D${V0+2}:$D${V0+1+len(WALUTY)}"
-dmy = lambda d: f'RIGHT("0"&DAY({d}),2)&"."&RIGHT("0"&MONTH({d}),2)&"."&YEAR({d})'
 RK = RH + ETAPY + 2
 r_sec(RK, "Koszty podróży")
 r_kv(RK + 1, "Należne diety w walucie:", f'=IFERROR(TEXTJOIN("; ",TRUE,FILTER(FIXED({VK},2)&" "&{VW},{VK}<>0)),"")')
@@ -727,298 +584,31 @@ rap.page_margins.left = rap.page_margins.right = 0.5
 rap.page_margins.top = rap.page_margins.bottom = 0.6
 
 # ---------------- Delegacja (druk: polecenie wyjazdu służbowego + rachunek kosztów podróży) ----------------
-for c, w in zip("ABCDEFGHI", [1, 15, 11.5, 7.5, 15, 11.5, 7.5, 15, 14.5]):
-    dele.column_dimensions[c].width = w
-blk = Side(style="thin", color="000000")
-f_d = Font(name=FONT, size=10)
-f_ds = Font(name=FONT, size=7)
-f_db = Font(name=FONT, size=10, bold=True)
-DOTS = lambda n: ". " * n
 K = lambda a: f"Kalkulator!${a[0]}${a[1:]}"
-# wartość z Kalkulatora albo kropki, gdy puste
-val = lambda ref, n: f'IF({ref}="","{DOTS(n)}",{ref})'
 START = f'IF({K(WYJ)}="",Kalkulator!$D${E0},{K(WYJ)})'
 KONIEC = f'IF({K(POW)}="",Kalkulator!$D${RET},{K(POW)})'
-DOM = f'IF({K(MIEJ)}="","Polska",{K(MIEJ)})'
-MIEJSCA = f'IF(Kalkulator!$H${E0}:$H${E1}<>"",Kalkulator!$H${E0}:$H${E1},Kalkulator!$C${E0}:$C${E1})'
-N_ET = f'COUNTIF(Kalkulator!$C${E0}:$C${E1},"?*")'
-# przyjazd do miejscowości (puste = wjazd do kraju); wyjazd z niej (puste = wjazd do kolejnego kraju / powrót przez granicę)
-PRZYJ = f'IF(Kalkulator!$I${E0}:$I${E1}="",Kalkulator!$D${E0}:$D${E1},Kalkulator!$I${E0}:$I${E1})'
-WYJAZ = (f'IF(Kalkulator!$J${E0}:$J${E1}="",IF(Kalkulator!$C${E0+1}:$C${RET}<>"",Kalkulator!$D${E0+1}:$D${RET},'
-         f'Kalkulator!$D${RET}),Kalkulator!$J${E0}:$J${E1})')
-
-
-def slownie(x, jedn=""):
-    """Kwota słownie po polsku, np. 930,46 → „dziewięćset trzydzieści 46/100”; jedn wstawiana przed groszami.
-    jedn jako krotka (1, 2–4, 5+) odmienia jednostkę jak tysiące: („złoty i”, „złote i”, „złotych i”) →
-    „jeden złoty i”, „dwa złote i”, „pięć / dwanaście / dwadzieścia jeden złotych i”."""
-    J = '{"","jeden","dwa","trzy","cztery","pięć","sześć","siedem","osiem","dziewięć"}'
-    N = ('{"dziesięć","jedenaście","dwanaście","trzynaście","czternaście","piętnaście","szesnaście",'
-         '"siedemnaście","osiemnaście","dziewiętnaście"}')
-    T = ('{"","","dwadzieścia","trzydzieści","czterdzieści","pięćdziesiąt","sześćdziesiąt","siedemdziesiąt",'
-         '"osiemdziesiąt","dziewięćdziesiąt"}')
-    S = '{"","sto","dwieście","trzysta","czterysta","pięćset","sześćset","siedemset","osiemset","dziewięćset"}'
-    return ('LET(x,ROUND(ABS(' + x + '),2),z,INT(x),g,ROUND((x-z)*100,0),'
-            'tri,LAMBDA(v,LET(h,INT(v/100),t,INT(MOD(v,100)/10),u,MOD(v,10),'
-            'INDEX(' + S + ',h+1)&" "&IF(t=1,INDEX(' + N + ',u+1),INDEX(' + T + ',t+1)&" "&INDEX(' + J + ',u+1)))),'
-            'grp,LAMBDA(v,jd,dw,wl,IF(v=0,"",IF(v=1,jd,tri(v)&" "&'
-            'IF(AND(MOD(v,10)>=2,MOD(v,10)<=4,OR(MOD(v,100)<10,MOD(v,100)>20)),dw,wl)))),'
-            's,TRIM(grp(INT(z/10^6),"jeden milion","miliony","milionów")&" "&'
-            'grp(INT(MOD(z,10^6)/1000),"jeden tysiąc","tysiące","tysięcy")&" "&tri(MOD(z,1000))),'
-            'IF(z=0,"zero",s)&" ' + (jedn + " " if isinstance(jedn, str) and jedn else "") + '"&'
-            + ('IF(z=1,"' + jedn[0] + '",IF(AND(MOD(z,10)>=2,MOD(z,10)<=4,OR(MOD(z,100)<10,MOD(z,100)>20)),"'
-               + jedn[1] + '","' + jedn[2] + '"))&" "&' if isinstance(jedn, tuple) else "")
-            + 'RIGHT("0"&g,2)&"/100")')
-
-
-def dtxt(ref, text=None, font=f_d, h="left", v="center", wrap=False, merge=None, formula=None):
-    if merge:
-        dele.merge_cells(merge)
-    c = dele[ref]
-    if text is not None:
-        c.value = text
-    if formula:
-        F[f"Delegacja!{ref}"] = formula
-    c.font = font
-    c.alignment = Alignment(horizontal=h, vertical=v, wrap_text=wrap)
-    return c
-
-
-def frame(rng, inner=False):
-    """Obramowanie zakresu: tylko obwódka albo (inner=True) siatka."""
-    rows = list(dele[rng if ":" in rng else f"{rng}:{rng}"])
-    for i, row in enumerate(rows):
-        for j, c in enumerate(row):
-            if inner:
-                c.border = Border(left=blk, right=blk, top=blk, bottom=blk)
-            else:
-                c.border = Border(left=blk if j == 0 else c.border.left, right=blk if j == len(row) - 1 else c.border.right,
-                                  top=blk if i == 0 else c.border.top, bottom=blk if i == len(rows) - 1 else c.border.bottom)
-
-
-def hgt(rows, h):
-    for r in rows:
-        dele.row_dimensions[r].height = h
-
-
-# ostrzeżenie (drukuje się tylko przy błędnych danych)
-dtxt("B1", font=Font(name=FONT, size=9, bold=True, color="C00000"), merge="B1:I1", formula=(
-    f'=IF(Kalkulator!E1<>"OK","UWAGA: "&Kalkulator!E1,'
-    f'IF(AND({K(WYJ)}<>"",{K(WYJ)}>Kalkulator!$D${E0}),"UWAGA: wyjazd z miejscowości jest po przekroczeniu granicy",'
-    f'IF(AND({K(POW)}<>"",{K(POW)}<Kalkulator!$D${RET}),"UWAGA: powrót do miejscowości jest przed przekroczeniem granicy",'
-    f'IF(COUNTIF(Kalkulator!$N${E0}:$N${RET},"brak kursu")+COUNTIF(Kalkulator!$F${KO0}:$F${KO1},"brak kursu")>0,'
-    f'"UWAGA: brak kursu NBP dla waluty kosztu – sprawdź datę kursu",'
-    f'IF(SUMPRODUCT((Kalkulator!$I${E0}:$I${E1}<>"")*(Kalkulator!$I${E0}:$I${E1}<Kalkulator!$D${E0}:$D${E1}))'
-    f'+SUMPRODUCT((Kalkulator!$J${E0}:$J${E1}<>"")*((Kalkulator!$J${E0}:$J${E1}<IF(Kalkulator!$I${E0}:$I${E1}<>"",Kalkulator!$I${E0}:$I${E1},Kalkulator!$D${E0}:$D${E1}))'
-    f'+(Kalkulator!$J${E0}:$J${E1}>IF(Kalkulator!$C${E0+1}:$C${RET}<>"",Kalkulator!$D${E0+1}:$D${RET},Kalkulator!$D${RET}))))>0,'
-    f'"UWAGA: godziny przyjazdu/wyjazdu z miejscowości nie zgadzają się z przekroczeniami granic – zobacz czerwone pola w Kalkulatorze","")))))'))
-
-# ===== strona 1: polecenie wyjazdu =====
-dtxt("F2", "STWIERDZENIE POBYTU SŁUŻBOWEGO", Font(name=FONT, size=9), h="center", merge="F2:I2")
-frame("F2:I2")
-frame("F3:I21")
-dtxt("B5", "Pieczątka wysyłającego", f_ds, h="center", v="bottom", merge="B5:E5")
-hgt(range(2, 6), 24)
-dtxt("B6", "POLECENIE WYJAZDU", Font(name=FONT, size=15, bold=True), h="center", merge="B6:E6")
-dtxt("B7", font=Font(name=FONT, size=15, bold=True), h="center", merge="B7:E7",
-     formula=f'="SŁUŻBOWEGO Nr "&{val(K(NR), 8)}')
-hgt([6, 7], 26)
-dtxt("B8", h="center", merge="B8:E8",
-     formula=f'="z dnia "&IF({K(DPOL)}="","{DOTS(14)}",{dmy(K(DPOL))})')
-dtxt("B10", merge="B10:E10", formula=f'="dla "&{val(K(PRAC), 40)}')
-dtxt("B11", "(imię i nazwisko)", f_ds, h="center", v="top", merge="B11:E11")
-dtxt("B12", merge="B12:E12", formula=f'={val(K(STAN), 44)}')
-dtxt("B13", "(stanowisko służbowe)", f_ds, h="center", v="top", merge="B13:E13")
-dtxt("B14", wrap=True, merge="B14:E14", formula=(
-    f'="do "&IFERROR(TEXTJOIN(", ",TRUE,UNIQUE(FILTER({MIEJSCA},Kalkulator!$C${E0}:$C${E1}<>""))),"{DOTS(40)}")'))
-dtxt("B15", merge="B15:E15", formula=(
-    f'="na czas od "&IF(OR({START}="",{START}=0),"{DOTS(10)}",{dmy(START)})'
-    f'&" do "&IF(OR({KONIEC}="",{KONIEC}=0),"{DOTS(10)}",{dmy(KONIEC)})'))
-dtxt("B16", wrap=True, v="top", merge="B16:E16", formula=f'="w celu "&{val(K(CEL), 40)}')
-hgt([9], 10)
-hgt([10, 12, 15], 22)
-hgt([11, 13], 12)
-hgt([14], 34)
-hgt([16], 48)
-dtxt("B17", "środki lokomocji", v="top", merge="B17:E17")
-dtxt("B18", merge="B18:E18", formula=f'={val(K(SROD), 30)}')
-hgt([17, 18], 18)
-dtxt("B20", f"{DOTS(7)}", h="center", v="bottom")
-dtxt("C20", f"{DOTS(12)}", h="center", v="bottom", merge="C20:E20")
-dtxt("B21", "data", f_ds, h="center", v="top")
-dtxt("C21", "podpis wysyłającego", f_ds, h="center", v="top", merge="C21:E21")
-hgt([19, 20], 20)
-frame("B6:E16")
-frame("B17:E18")
-frame("B19:E21")
-# linia cięcia
-for c in "ABCDEFGHI":
-    dele[f"{c}23"].border = Border(bottom=Side(style="dashed", color="000000"))
-ZAL_T = f'IF(N({K(ZAL)})=0,"{DOTS(8)}",FIXED({K(ZAL)},2))'
-ZAL_S = f'IF(N({K(ZAL)})=0,"{DOTS(30)}",{slownie(K(ZAL))})'
-dtxt("B25", wrap=True, merge="B25:I25", formula=(
-    f'="Proszę o wypłacenie zaliczki w kwocie zł "&{ZAL_T}&" słownie zł "&{ZAL_S}'))
-dtxt("B26", merge="B26:I26", formula=(
-    f'="na pokrycie wydatków zgodnie z poleceniem wyjazdu służbowego nr "&{val(K(NR), 10)}'))
-hgt([25], 30)
-hgt([26], 20)
-dtxt("H28", DOTS(12), h="center", v="bottom", merge="H28:I28")
-dtxt("H29", "Podpis delegowanego", f_ds, h="center", v="top", merge="H29:I29")
-dtxt("B31", f"Zatwierdzono na zł {DOTS(8)} słownie zł {DOTS(40)}", merge="B31:I31")
-dtxt("B32", f"do wypłaty z sum {DOTS(14)}", merge="B32:I32")
-hgt([31, 32], 22)
-for c, l in zip("BCDEF", ["Część", "Dział", "Rozdział", "§", "Poz."]):
-    dtxt(f"{c}35", l, Font(name=FONT, size=8), h="center")
-frame("B35:F36", inner=True)
-dtxt("G34", "Konto", Font(name=FONT, size=8), h="center", merge="G34:H34")
-dtxt("G35", "Wn", Font(name=FONT, size=8), h="center")
-dtxt("H35", "Ma", Font(name=FONT, size=8), h="center")
-dtxt("I34", "Nr dowodu", Font(name=FONT, size=8), h="center", merge="I34:I35")
-frame("G34:I36", inner=True)
-hgt([34, 35, 36], 16)
-dtxt("F38", DOTS(7), h="center", v="bottom")
-dtxt("G38", DOTS(14), h="center", v="bottom", merge="G38:I38")
-dtxt("F39", "data", f_ds, h="center", v="top")
-dtxt("G39", "podpisy sprawdzających", f_ds, h="center", v="top", merge="G39:I39")
-dtxt("I40", "str. 1", Font(name=FONT, size=8), h="right")
-
-# ===== strona 2: rachunek kosztów podróży =====
-P2 = 41
-dtxt(f"B{P2}", "RACHUNEK KOSZTÓW PODRÓŻY", Font(name=FONT, size=13, bold=True), h="center", merge=f"B{P2}:I{P2}")
-hgt([P2], 30)
-H1, H2 = P2 + 2, P2 + 3
-f8 = Font(name=FONT, size=8)
-dtxt(f"B{H1}", "W Y J A Z D", f8, h="center", merge=f"B{H1}:D{H1}")
-dtxt(f"E{H1}", "P R Z Y J A Z D", f8, h="center", merge=f"E{H1}:G{H1}")
-dtxt(f"H{H1}", "Środki lokomocji*)", f8, h="center", merge=f"H{H1}:H{H2}")
-dtxt(f"I{H1}", "Koszty przejazdu", f8, h="center")
-for c, l in zip("BCDEFGI", ["miejscowość", "data", "godz.", "miejscowość", "data", "godz.", "zł i gr"]):
-    dtxt(f"{c}{H2}", l, f8, h="center")
-T0, T1 = H2 + 1, H2 + 8
-frame(f"B{H1}:I{T1}", inner=True)
-hgt(range(T0, T1 + 1), 17)
-for i in range(1, 9):
-    r = T0 + i - 1
-    L = (f'LET(n,{N_ET},i,{i},p,{MIEJSCA},dom,{DOM},pocz,{START},kon,{KONIEC},puste,OR(n=0,i>n+1),'
-         f'prz,{PRZYJ},wyj,{WYJAZ},')
-    # trasa: dom → miejscowość 1 → … → miejscowość n → dom
-    wyj_dt = 'IF(i=1,pocz,INDEX(wyj,i-1))'
-    prz_dt = 'IF(i<=n,INDEX(prz,i),kon)'
-    F[f"Delegacja!B{r}"] = f'={L}IF(puste,"",IF(i=1,dom,INDEX(p,i-1))))'
-    F[f"Delegacja!E{r}"] = f'={L}IF(puste,"",IF(i<=n,INDEX(p,i),dom)))'
-    for cd, ch, e in (("C", "D", wyj_dt), ("F", "G", prz_dt)):
-        F[f"Delegacja!{cd}{r}"] = f'={L}v,IF(puste,0,N({e})),IF(v=0,"",INT(v)))'
-        F[f"Delegacja!{ch}{r}"] = f'={L}v,IF(puste,0,N({e})),IF(v=0,"",MOD(v,1)))'
-        dele[f"{cd}{r}"].number_format = "dd.mm.yyyy"
-        dele[f"{ch}{r}"].number_format = "hh:mm"
-    idx = f"IF(i<=n,i,{ETAPY + 1})"
-    F[f"Delegacja!H{r}"] = f'={L}s,IF(puste,"",INDEX(Kalkulator!$K${E0}:$K${RET},{idx})&""),IF(puste,"",IF(s="",{K(SROD)}&"",s)))'
-    F[f"Delegacja!I{r}"] = f'={L}IF(puste,"",INDEX(Kalkulator!$N${E0}:$N${RET},{idx})))'
-    dele[f"I{r}"].number_format = M2
-    for c in "BCDEFGHI":
-        dele[f"{c}{r}"].font = Font(name=FONT, size=8)
-        dele[f"{c}{r}"].alignment = Alignment(horizontal="center", vertical="center", shrink_to_fit=True)
-
-# zestawienie kosztów (prawa strona) i pola sprawdzających (lewa strona)
-Z = T1 + 1
-pozycje = ["Ryczałty za dojazdy", "Dojazdy udokumentowane", "Razem przejazdy, dojazdy", "Diety",
-           "Noclegi wg rachunków", "Noclegi – ryczałt", "Inne wydatki wg załączników"]
-for i, l in enumerate(pozycje):
-    r = Z + i
-    dtxt(f"F{r}", l, f8, merge=f"F{r}:H{r}")
-    frame(f"F{r}:H{r}")
-    dele[f"I{r}"].number_format = M2
-    dele[f"I{r}"].font = f8
-    frame(f"I{r}")
-hgt(range(Z, Z + 7), 15)
-RAZ, DIET, OG = Z + 2, Z + 3, Z + 7
-F[f"Delegacja!I{RAZ}"] = f"=SUM(I{T0}:I{T1},I{Z},I{Z+1})"
-F[f"Delegacja!I{DIET}"] = f"=Kalkulator!M{RS}"
-for r_, poz in ((Z, "Ryczałty za dojazdy"), (Z + 1, "Dojazdy udokumentowane"), (Z + 4, "Noclegi wg rachunków"),
-                (Z + 5, "Noclegi – ryczałt"), (Z + 6, "Inne wydatki wg załączników")):
-    F[f"Delegacja!I{r_}"] = f'=IF(Kalkulator!F{KO[poz]}="","",Kalkulator!F{KO[poz]})'
-dele[f"I{DIET}"].font = Font(name=FONT, size=8, bold=True)
-dtxt(f"B{Z}", "Rachunek sprawdzono pod względem", f8, h="center", merge=f"B{Z}:E{Z+1}")
-dtxt(f"B{Z+2}", "Merytorycznym", f8, h="center", merge=f"B{Z+2}:C{Z+3}")
-dtxt(f"D{Z+2}", "Formalnym\ni rachunkowym", f8, h="center", wrap=True, merge=f"D{Z+2}:E{Z+3}")
-for a, b in (("B", "C"), ("D", "E")):
-    dtxt(f"{a}{Z+5}", f"{DOTS(5)}   {DOTS(6)}", f8, h="center", v="bottom", merge=f"{a}{Z+5}:{b}{Z+5}")
-    dtxt(f"{a}{Z+6}", "Data            podpis", f_ds, h="center", v="top", merge=f"{a}{Z+6}:{b}{Z+6}")
-    frame(f"{a}{Z+2}:{b}{Z+3}")
-    frame(f"{a}{Z+4}:{b}{Z+6}")
-frame(f"B{Z}:E{Z+1}")
-# Ogółem + słownie
-dtxt(f"F{OG}", "Ogółem", Font(name=FONT, size=9, bold=True), h="right", merge=f"F{OG}:H{OG}")
-dtxt(f"F{OG+1}", "Słownie złotych:", f8, v="top", merge=f"F{OG+1}:H{OG+5}")
-dtxt(f"I{OG}", font=Font(name=FONT, size=10, bold=True), h="right", v="top",
-     formula=f"=SUM(I{RAZ},I{DIET},I{DIET+1}:I{DIET+3})")
-dtxt(f"I{OG+1}", font=Font(name=FONT, size=10), h="center", v="top", wrap=True, merge=f"I{OG+1}:I{OG+5}",
-     formula=f'=IF(N(I{OG})=0,"",{slownie(f"I{OG}", ("złoty i", "złote i", "złotych i"))})')   # puste przy 0 (pusty druk)
-dele[f"I{OG}"].number_format = M2
-frame(f"F{OG}:H{OG+5}")
-frame(f"I{OG}:I{OG+5}")
-dtxt(f"B{OG}", f"Zatwierdzono na zł {DOTS(10)}", f8, h="center", merge=f"B{OG}:E{OG}")
-dtxt(f"B{OG+1}", f"słownie {DOTS(32)}", f8, merge=f"B{OG+1}:E{OG+1}")
-dtxt(f"B{OG+2}", DOTS(40), f8, merge=f"B{OG+2}:E{OG+2}")
-dtxt(f"B{OG+4}", f"{DOTS(7)}        {DOTS(16)}", f8, h="center", v="bottom", merge=f"B{OG+4}:E{OG+4}")
-dtxt(f"B{OG+5}", "data                              podpisy zatwierdzających", f_ds, h="center", v="top", merge=f"B{OG+5}:E{OG+5}")
-frame(f"B{OG}:E{OG+5}")
-hgt(range(OG, OG + 6), 17)
-# zaliczka / do wypłaty
-ZW = OG + 6
-dtxt(f"F{ZW}", "Załączam", f8, v="top")
-dtxt(f"F{ZW+1}", font=f_ds, h="center", v="bottom", formula=f'=IF(N({K(DOW)})=0,"{DOTS(5)}",{K(DOW)})&" dowodów"')
-dtxt(f"G{ZW}", "Pobrano zaliczkę", f8, merge=f"G{ZW}:H{ZW}")
-dtxt(f"G{ZW+1}", "Do wypłaty - zwrotu", f8, merge=f"G{ZW+1}:H{ZW+1}")
-F[f"Delegacja!I{ZW}"] = f'=IF(N({K(ZAL)})=0,"",{K(ZAL)})'
-F[f"Delegacja!I{ZW+1}"] = f"=I{OG}-N(I{ZW})"
-for r in (ZW, ZW + 1):
-    dele[f"I{r}"].number_format = M2
-    dele[f"I{r}"].font = Font(name=FONT, size=9, bold=(r == ZW + 1))
-    frame(f"G{r}:H{r}")
-    frame(f"I{r}")
-frame(f"F{ZW}:F{ZW+1}")
-dtxt(f"F{ZW+2}", "Niniejszy rachunek przedkładam", f8, v="top", merge=f"F{ZW+2}:I{ZW+2}")
-dtxt(f"F{ZW+4}", DOTS(10), f8, h="center", v="bottom", merge=f"F{ZW+4}:G{ZW+4}")
-dtxt(f"H{ZW+4}", DOTS(12), f8, h="center", v="bottom", merge=f"H{ZW+4}:I{ZW+4}")
-dtxt(f"F{ZW+5}", "data", f_ds, h="center", v="top", merge=f"F{ZW+5}:G{ZW+5}")
-dtxt(f"H{ZW+5}", "podpis", f_ds, h="center", v="top", merge=f"H{ZW+5}:I{ZW+5}")
-frame(f"F{ZW+2}:I{ZW+5}")
-dtxt(f"B{ZW+1}", f"Kwituję odbiór zł {DOTS(12)}", f8, merge=f"B{ZW+1}:E{ZW+1}")
-dtxt(f"B{ZW+2}", f"Słownie zł {DOTS(30)}", f8, merge=f"B{ZW+2}:E{ZW+2}")
-dtxt(f"B{ZW+3}", DOTS(40), f8, merge=f"B{ZW+3}:E{ZW+3}")
-dtxt(f"B{ZW+4}", f"{DOTS(8)}        {DOTS(14)}", f8, h="center", v="bottom", merge=f"B{ZW+4}:E{ZW+4}")
-dtxt(f"B{ZW+5}", "data                              podpis", f_ds, h="center", v="top", merge=f"B{ZW+5}:E{ZW+5}")
-frame(f"B{ZW}:E{ZW+5}")
-hgt(range(ZW, ZW + 6), 17)
-# oświadczenie o zaliczce
-OS = ZW + 7
-dtxt(f"B{OS}", wrap=True, v="top", merge=f"B{OS}:I{OS+1}", formula=(
-    f'="Zaliczkę w kwocie zł "&{ZAL_T}&"   słownie zł "&{ZAL_S}&"   otrzymałem i zobowiązuję się rozliczyć z niej '
-    f'w terminie "&IF(N({K(TERM)})=0,". . . .",{K(TERM)})&" dni po zakończeniu podróży, upoważniając równocześnie '
-    f'zakład pracy do potrącenia kwoty nierozliczonej zaliczki z najbliższej wypłaty wynagrodzenia."'))
-hgt([OS, OS + 1], 22)
-dtxt(f"B{OS+3}", h="center", v="bottom", merge=f"B{OS+3}:D{OS+3}", formula=f'={val(K(PRAC), 24)}')
-dtxt(f"G{OS+3}", DOTS(22), h="center", v="bottom", merge=f"G{OS+3}:I{OS+3}")
-dtxt(f"B{OS+4}", "imię i nazwisko delegowanego", f_ds, h="center", v="top", merge=f"B{OS+4}:D{OS+4}")
-dtxt(f"G{OS+4}", "data i podpis delegowanego", f_ds, h="center", v="top", merge=f"G{OS+4}:I{OS+4}")
-hgt([OS + 3], 28)
-dtxt(f"B{OS+6}", ("*) Wymienić środek lokomocji, klasę, rodzaj biletu (bezpłatny, ulgowy, normalny). W podróżach przy użyciu "
-                  "własnych środków lokomocji (samochód, motocykl, motorower) podać również ilość km i stawkę za 1 km."),
-     f_ds, wrap=True, v="top", merge=f"B{OS+6}:I{OS+7}")
-DL = OS + 9
-dtxt(f"I{DL}", "str. 2", Font(name=FONT, size=8), h="right")
-
-from openpyxl.worksheet.pagebreak import Break
-dele.row_breaks.append(Break(id=P2 - 1))
-dele.print_area = f"A1:I{DL}"
-dele.page_setup.paperSize = dele.PAPERSIZE_A4
-dele.page_setup.orientation = "portrait"
-dele.page_setup.scale = 84
-dele.print_options.horizontalCentered = True
-dele.page_margins.left = dele.page_margins.right = 0.4
-dele.page_margins.top = 0.5
-dele.page_margins.bottom = 0.4
+druk_delegacji(dele, F, dict(
+    pole=K, pola=dict(PRAC=PRAC, STAN=STAN, CEL=CEL, NR=NR, DPOL=DPOL, SROD=SROD, ZAL=ZAL, TERM=TERM, DOW=DOW),
+    uwaga=(
+        f'=IF(Kalkulator!E1<>"OK","UWAGA: "&Kalkulator!E1,'
+        f'IF(AND({K(WYJ)}<>"",{K(WYJ)}>Kalkulator!$D${E0}),"UWAGA: wyjazd z miejscowości jest po przekroczeniu granicy",'
+        f'IF(AND({K(POW)}<>"",{K(POW)}<Kalkulator!$D${RET}),"UWAGA: powrót do miejscowości jest przed przekroczeniem granicy",'
+        f'IF(COUNTIF(Kalkulator!$N${E0}:$N${RET},"brak kursu")+COUNTIF(Kalkulator!$F${KO0}:$F${KO1},"brak kursu")>0,'
+        f'"UWAGA: brak kursu NBP dla waluty kosztu – sprawdź datę kursu",'
+        f'IF(SUMPRODUCT((Kalkulator!$I${E0}:$I${E1}<>"")*(Kalkulator!$I${E0}:$I${E1}<Kalkulator!$D${E0}:$D${E1}))'
+        f'+SUMPRODUCT((Kalkulator!$J${E0}:$J${E1}<>"")*((Kalkulator!$J${E0}:$J${E1}<IF(Kalkulator!$I${E0}:$I${E1}<>"",Kalkulator!$I${E0}:$I${E1},Kalkulator!$D${E0}:$D${E1}))'
+        f'+(Kalkulator!$J${E0}:$J${E1}>IF(Kalkulator!$C${E0+1}:$C${RET}<>"",Kalkulator!$D${E0+1}:$D${RET},Kalkulator!$D${RET}))))>0,'
+        f'"UWAGA: godziny przyjazdu/wyjazdu z miejscowości nie zgadzają się z przekroczeniami granic – zobacz czerwone pola w Kalkulatorze","")))))'),
+    MIEJSCA=f'IF(Kalkulator!$H${E0}:$H${E1}<>"",Kalkulator!$H${E0}:$H${E1},Kalkulator!$C${E0}:$C${E1})',
+    AKTYWNE=f'Kalkulator!$C${E0}:$C${E1}<>""',
+    N_ET=f'COUNTIF(Kalkulator!$C${E0}:$C${E1},"?*")',
+    DOM=f'IF({K(MIEJ)}="","Polska",{K(MIEJ)})', START=START, KONIEC=KONIEC,
+    # przyjazd do miejscowości (puste = wjazd do kraju); wyjazd z niej (puste = wjazd do kolejnego kraju / powrót przez granicę)
+    PRZYJ=f'IF(Kalkulator!$I${E0}:$I${E1}="",Kalkulator!$D${E0}:$D${E1},Kalkulator!$I${E0}:$I${E1})',
+    WYJAZ=(f'IF(Kalkulator!$J${E0}:$J${E1}="",IF(Kalkulator!$C${E0+1}:$C${RET}<>"",Kalkulator!$D${E0+1}:$D${RET},'
+           f'Kalkulator!$D${RET}),Kalkulator!$J${E0}:$J${E1})'),
+    SRODKI=f"Kalkulator!$K${E0}:$K${RET}", KOSZTY_PRZ=f"Kalkulator!$N${E0}:$N${RET}", POWROT_IDX=ETAPY + 1,
+    DIETA=f"Kalkulator!M{RS}", KOSZTY={poz: f"Kalkulator!F{KO[poz]}" for poz in DRUK_POZYCJE}))
 
 # ---------------- Instrukcja ----------------
 ins.column_dimensions["A"].width = 2
@@ -1058,12 +648,7 @@ for i, (t, fnt) in enumerate(txt, start=1):
     ins[f"B{i}"] = t
     ins[f"B{i}"].font = fnt or f_norm
 
-for ws in wb.worksheets:
-    for mr in ws.merged_cells.ranges:
-        if not ws.cell(mr.min_row, mr.min_col).protection.locked:
-            for row in ws.iter_rows(min_row=mr.min_row, max_row=mr.max_row, min_col=mr.min_col, max_col=mr.max_col):
-                for c in row:
-                    c.protection = Protection(locked=False)
+odblokuj_scalenia(wb)
 wb._sheets = [kal, rap, dele, ins, kur, kra, par]
 wb.active = 0
 wb.save(OUT)

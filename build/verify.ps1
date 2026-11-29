@@ -15,6 +15,18 @@ try {
         }
     }
     "Kontrola: " + $k.Range("E1").Text
+    if (-not ($wb.Worksheets | Where-Object Name -eq "Kursy NBP")) {
+        # kalkulator krajowy (build_krajowa.py) – bez kursów i walut
+        $L = Get-Content (Join-Path $PSScriptRoot "layout_krajowa.json") -Raw -Encoding utf8 | ConvertFrom-Json
+        "--- Wyliczenie diety (wiersz $($L.R0))"
+        ($k.Range("B$($L.R0 - 1):L$($L.R0 - 1)").Cells | ForEach-Object { $_.Text -replace "\s+", " " }) -join " | "
+        ($k.Range("B$($L.R0):L$($L.R0)").Cells | ForEach-Object { $_.Text }) -join " | "
+        $k.Range("B$($L.RN)").Text
+        "--- Pozostałe koszty"
+        foreach ($r in $L.KO0..$L.KT) { ($k.Range("B${r}:C${r}").Cells | ForEach-Object { $_.Text }) -join " | " }
+        "--- Kafelki: " + ((("I", "K", "M") | ForEach-Object { $k.Range("${_}1").Text + " = " + $k.Range("${_}2").Text }) -join "; ")
+        return
+    }
     $L = Get-Content (Join-Path $PSScriptRoot "layout.json") -Raw -Encoding utf8 | ConvertFrom-Json
     "--- Wyliczenie diety (wiersze $($L.R0)-$($L.RS))"
     foreach ($r in $L.R0..$L.RS) { ($k.Range("B${r}:M${r}").Cells | ForEach-Object { $_.Text }) -join " | " }

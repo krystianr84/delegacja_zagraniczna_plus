@@ -2,6 +2,15 @@
 
 Numer wersji jest widoczny w nagłówku arkusza Kalkulator i w arkuszu Instrukcja. Pliki poszczególnych wersji są w [Wydaniach (Releases)](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases).
 
+## 2.6 (29.11.2026)
+
+**Dodano**
+- **Kalkulator delegacji krajowej** – osobny plik `Kalkulator_delegacji_krajowej.xlsx` (wersja 1.0, z przykładem i pusty szablon): dieta 45 zł wg § 7 rozporządzenia (progi 8 h / 12 h dla podróży do doby, 8 h dla niepełnej doby), potrącenia za posiłki 25% / 50% / 25% od stawki diety, brak diety przy podróży do miejscowości zamieszkania; do 5 miejscowości docelowych z godzinami, posiłkami i przejazdami; pozostałe koszty kwotami z podpowiedziami limitów; kontrola danych z podświetlaniem błędów, kafelki wyniku, Raport i ten sam druk Delegacji. Nie wymaga internetu.
+- 21 testów regresji kalkulatora krajowego (`test_krajowa.ps1`); `wydanie.ps1` buduje i testuje oba kalkulatory.
+
+**Zmieniono**
+- Style, helpery, kwota słownie i druk delegacji przeniesione do wspólnego modułu `build/wspolne.py` – kalkulator zagraniczny generuje się identycznie jak wcześniej.
+
 ## 2.5 (09.10.2026)
 
 **Zmieniono**

@@ -1,6 +1,7 @@
-﻿param([string]$File = (Join-Path $PSScriptRoot "..\Kalkulator_delegacji_zagranicznej.xlsx"))
+﻿param([string]$File = (Join-Path $PSScriptRoot "..\Kalkulator_delegacji_zagranicznej.xlsx"),
+      [string]$Formuly = "formulas.json")   # kalkulator krajowy: -Formuly formulas_krajowa.json
 $dir = $PSScriptRoot
-$F = Get-Content (Join-Path $dir "formulas.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+$F = Get-Content (Join-Path $dir $Formuly) -Raw -Encoding UTF8 | ConvertFrom-Json
 $x = New-Object -ComObject Excel.Application
 $x.DisplayAlerts = $false
 try {

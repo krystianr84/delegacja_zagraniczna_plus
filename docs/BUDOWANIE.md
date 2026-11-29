@@ -2,24 +2,27 @@
 
 Dokument dla osób, które chcą zmieniać kalkulator. Do samego korzystania z niego wystarczy [README](../README.md).
 
-Plik `.xlsx` jest **generowany** – nie edytuj go ręcznie, zmieniaj `build/build.py`. Notatki techniczne i sprawdzone pułapki (ustawienia regionalne, parsowanie kursów NBP, ochrona arkuszy) są w [`CLAUDE.md`](../CLAUDE.md).
+Pliki `.xlsx` są **generowane** – nie edytuj ich ręcznie, zmieniaj `build/build.py` (kalkulator zagraniczny), `build/build_krajowa.py` (krajowy) albo wspólny `build/wspolne.py`. Notatki techniczne i sprawdzone pułapki (ustawienia regionalne, parsowanie kursów NBP, ochrona arkuszy) są w [`CLAUDE.md`](../CLAUDE.md).
 
 ## Struktura repozytorium
 
 ```
 ├── wydanie/                 pliki publikowane w Wydaniach: z przykładowymi danymi i pusty szablon (_pusty)
 ├── build/
-│   ├── build.py             układ, formaty, dane statyczne, walidacje → .xlsx + formulas.json + layout.json
-│   ├── apply.ps1            Excel przez COM: wpisuje formuły, przelicza, chroni arkusze, zapisuje
-│   ├── verify.ps1           przelicza plik, szuka błędów #..., wypisuje wyniki i kursy
-│   ├── test.ps1             testy regresji z oczekiwanymi kwotami (m.in. przypadek kontrolny)
+│   ├── build.py             kalkulator zagraniczny: układ, formaty, dane, walidacje → .xlsx + formulas.json + layout.json
+│   ├── build_krajowa.py     kalkulator krajowy → .xlsx + formulas_krajowa.json + layout_krajowa.json
+│   ├── wspolne.py           wspólne style, helpery, kwota słownie i druk delegacji (używane przez oba build*.py)
+│   ├── apply.ps1            Excel przez COM: wpisuje formuły, przelicza, chroni arkusze, zapisuje (-Formuly formulas_krajowa.json)
+│   ├── verify.ps1           przelicza plik, szuka błędów #..., wypisuje wyniki (rozpoznaje plik krajowy)
+│   ├── test.ps1             testy regresji kalkulatora zagranicznego (m.in. przypadek kontrolny)
+│   ├── test_krajowa.ps1     testy regresji kalkulatora krajowego (progi § 7, posiłki, kontrole)
 │   ├── export_raport.ps1    eksport wybranego arkusza do PDF (podgląd wydruku)
 │   ├── przenies_dane.ps1    przenosi wpisane dane ze starego pliku do świeżo zbudowanego
-│   ├── wydanie.ps1          buduje publiczne pliki w wydanie/, uruchamia testy, czyści metadane
+│   ├── wydanie.ps1          buduje publiczne pliki obu kalkulatorów w wydanie/, uruchamia testy, czyści metadane
 │   ├── social_preview.py    obrazek podglądu repo (docs/social-preview.png) ze zrzutów w docs/
 │   ├── kraje.json           120 państw: [nazwa, waluta, dieta, limit noclegu]
-│   ├── formulas.json        wygenerowane formuły (składnia angielska) – widać w nich zmiany logiki
-│   └── layout.json          wygenerowane adresy pól wejściowych
+│   ├── formulas*.json       wygenerowane formuły (składnia angielska) – widać w nich zmiany logiki
+│   └── layout*.json         wygenerowane adresy pól wejściowych
 ├── docs/                    zrzuty ekranu, obrazek podglądu repo (social-preview.png) i ten dokument
 ├── .github/ISSUE_TEMPLATE/  formularze zgłoszeń (błąd w wyliczeniu, plik nie działa, propozycja)
 ├── CHANGELOG.md             historia zmian
@@ -27,7 +30,9 @@ Plik `.xlsx` jest **generowany** – nie edytuj go ręcznie, zmieniaj `build/bui
 └── LICENSE                  licencja MIT
 ```
 
-Arkusze w pliku: **Kalkulator**, **Raport**, **Delegacja**, **Instrukcja**, **Kursy NBP**, **Kraje** (stawki diet), **Parametry** (procenty za posiłki).
+Arkusze kalkulatora zagranicznego: **Kalkulator**, **Raport**, **Delegacja**, **Instrukcja**, **Kursy NBP**, **Kraje** (stawki diet), **Parametry** (procenty za posiłki).
+
+Arkusze kalkulatora krajowego: **Kalkulator**, **Raport**, **Delegacja**, **Instrukcja**, **Parametry** (dieta za dobę i procenty za posiłki). Druk **Delegacja** jest wspólny (`druk_delegacji()` w `wspolne.py`) – zmiana druku dotyczy obu plików.
 
 ## Budowanie
 
@@ -35,7 +40,7 @@ Potrzebne: Windows z Excelem, Python 3 z `openpyxl` (`pip install -r requirement
 
 Budowa ma dwa etapy i **zawsze trzeba uruchomić oba**. Formuły są wpisywane przez Excel, bo openpyxl źle zapisuje funkcje tablic dynamicznych (prefiksy `_xlfn.`, niejawne przecięcie `@`).
 
-Publiczne pliki w `wydanie/` buduje jeden skrypt: plik z przykładowymi danymi (sprawdzany testami) i pusty szablon `_pusty.xlsx` (`build.py --pusty`, sprawdzany pod kątem błędów `#...`). Na koniec usuwa z metadanych obu plików nazwę użytkownika, którą Excel dopisuje przy zapisie. Przy błędzie formuł albo nieudanym teście skrypt przerywa pracę:
+Publiczne pliki w `wydanie/` buduje jeden skrypt – dla każdego z kalkulatorów plik z przykładowymi danymi (sprawdzany testami) i pusty szablon `_pusty.xlsx` (`--pusty`, sprawdzany pod kątem błędów `#...`). Na koniec usuwa z metadanych plików nazwę użytkownika, którą Excel dopisuje przy zapisie. Przy błędzie formuł albo nieudanym teście skrypt przerywa pracę:
 
 ```bash
 pwsh -NoProfile -File build/wydanie.ps1
@@ -48,9 +53,14 @@ cd build
 python build.py ../wydanie/Kalkulator_delegacji_zagranicznej.xlsx       # struktura → .xlsx (jeszcze bez formuł)
 pwsh -NoProfile -File apply.ps1  -File "<pełna ścieżka do .xlsx>"        # formuły, przeliczenie, ochrona
 pwsh -NoProfile -File verify.ps1 -File "<pełna ścieżka do .xlsx>"        # kontrola wyników i błędów #...
+
+# kalkulator krajowy
+python build_krajowa.py ../wydanie/Kalkulator_delegacji_krajowej.xlsx
+pwsh -NoProfile -File apply.ps1  -File "<pełna ścieżka do .xlsx>" -Formuly formulas_krajowa.json
+pwsh -NoProfile -File verify.ps1 -File "<pełna ścieżka do .xlsx>"
 ```
 
-Bez argumentu `build.py` i skrypty działają na roboczym pliku `Kalkulator_delegacji_zagranicznej.xlsx` w katalogu głównym. Ten plik zawiera prawdziwe dane i nie trafia do repozytorium (`.gitignore`). Przebudowa kasuje wpisane dane, więc przed nią zrób kopię, a po `apply.ps1` przywróć dane: `pwsh -NoProfile -File przenies_dane.ps1 -Z "<kopia>.xlsx"`.
+Bez argumentu `build.py` i skrypty działają na roboczym pliku `Kalkulator_delegacji_zagranicznej.xlsx` w katalogu głównym (`build_krajowa.py` – na `Kalkulator_delegacji_krajowej.xlsx`; skryptom `.ps1` podaj go w `-File`). Robocze pliki zawierają prawdziwe dane i nie trafiają do repozytorium (`.gitignore`). Przebudowa kasuje wpisane dane, więc przed nią zrób kopię, a po `apply.ps1` przywróć dane: `pwsh -NoProfile -File przenies_dane.ps1 -Z "<kopia>.xlsx"` (plik krajowy: dodaj `-File "<plik>"`; rodzaj kalkulatora rozpoznawany jest sam).
 
 ## Testy
 
@@ -60,7 +70,13 @@ Bez argumentu `build.py` i skrypty działają na roboczym pliku `Kalkulator_dele
 pwsh -NoProfile -File build/test.ps1                      # domyślnie wydanie/Kalkulator_delegacji_zagranicznej.xlsx
 ```
 
-Testy potrzebują Excela i internetu, więc nie da się ich uruchomić w GitHub Actions.
+`build/test_krajowa.ps1` sprawdza 21 przypadków kalkulatora krajowego: przykład z `build_krajowa.py`, wszystkie progi § 7 (7:59, 8:00, 12:00 i 12:01 h, 24 h, doba + 8 h i doba + 8 h 01 min), posiłki (dieta do zera, całodzienne wyżywienie), podróż do miejscowości zamieszkania, przejazd powrotny w kwocie ogółem i na druku, każdą regułę kontroli danych i puste pole słownie. Nie potrzebuje internetu.
+
+```bash
+pwsh -NoProfile -File build/test_krajowa.ps1              # domyślnie wydanie/Kalkulator_delegacji_krajowej.xlsx
+```
+
+Testy potrzebują Excela (zagraniczne także internetu), więc nie da się ich uruchomić w GitHub Actions.
 
 Test scenariusza bez zapisywania zmian w pliku (tu: przypadek kontrolny – oczekiwany wynik 4 dni 4 godz. 0 min, 190,67 EUR, 834,92 PLN). Adres bez nazwy arkusza dotyczy Kalkulatora; inne arkusze: `Kursy NBP!F8=4.4`:
 
@@ -71,11 +87,11 @@ pwsh -NoProfile -File export_raport.ps1 -File "<.xlsx>" -Sheet Delegacja -Pdf "$
 
 ## Wydanie nowej wersji
 
-1. Zmień `WERSJA` / `WERSJA_DATA` w `build/build.py` i dopisz zmiany do [`CHANGELOG.md`](../CHANGELOG.md).
+1. Zmień `WERSJA` / `WERSJA_DATA` w `build/build.py` (kalkulator krajowy ma własną wersję w `build/build_krajowa.py`) i dopisz zmiany do [`CHANGELOG.md`](../CHANGELOG.md).
 2. Zbuduj publiczny plik: `pwsh -NoProfile -File build/wydanie.ps1`. Jeśli zmienił się wygląd albo numer wersji (widoczny w nagłówku), odśwież zrzuty w `docs/`: eksport arkuszy Kalkulator, Raport i Delegacja z `wydanie/` przez `export_raport.ps1 -Sheet …`, potem `pdftoppm -r 110 -png` i przycięcie białych marginesów (strona 1 Kalkulatora i Raportu, obie strony Delegacji). Na koniec `python build/social_preview.py` i wgranie `docs/social-preview.png` w **Settings → General → Social preview** (GitHub nie ma do tego API).
 3. Zatwierdź zmiany i wypchnij je na GitHub.
-4. Na GitHubie: **Releases → Draft a new release**, tag `vX.Y`, tytuł „Wersja X.Y”, w opisie zmiany z `CHANGELOG.md`. Dołącz oba pliki z `wydanie/` (`Kalkulator_delegacji_zagranicznej.xlsx` i `Kalkulator_delegacji_zagranicznej_pusty.xlsx`) **pod tymi samymi nazwami** – linki „Pobierz” w README prowadzą zawsze do plików o tych nazwach w najnowszym wydaniu. Jeśli zmienił się przykład w `build.py` albo stawki, popraw tabelę „Przykład krok po kroku” w README.
+4. Na GitHubie: **Releases → Draft a new release**, tag `vX.Y`, tytuł „Wersja X.Y”, w opisie zmiany z `CHANGELOG.md`. Dołącz wszystkie cztery pliki z `wydanie/` (`Kalkulator_delegacji_zagranicznej.xlsx`, `Kalkulator_delegacji_zagranicznej_pusty.xlsx`, `Kalkulator_delegacji_krajowej.xlsx`, `Kalkulator_delegacji_krajowej_pusty.xlsx`) **pod tymi samymi nazwami** – linki „Pobierz” w README prowadzą zawsze do plików o tych nazwach w najnowszym wydaniu. Jeśli zmienił się przykład w `build.py` albo stawki, popraw tabelę „Przykład krok po kroku” w README.
 
 ## Aktualizacja stawek
 
-Po zmianie przepisów popraw `build/kraje.json` (kraj, waluta, dieta dzienna, limit noclegu) i wydaj nową wersję. Procenty za posiłki są w arkuszu **Parametry**.
+Po zmianie przepisów popraw `build/kraje.json` (kraj, waluta, dieta dzienna, limit noclegu) i wydaj nową wersję. Procenty za posiłki są w arkuszu **Parametry**. Dieta krajowa: stała `DIETA_ZL` i procenty w `build/build_krajowa.py` (arkusz **Parametry** pliku krajowego); po zmianie popraw też sekcję „Delegacja krajowa” w README.
