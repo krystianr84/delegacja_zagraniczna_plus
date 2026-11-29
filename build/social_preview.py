@@ -37,13 +37,14 @@ x = 64
 d.rectangle((x, 92, x + 90, 100), fill=YELLOW)
 d.text((x, 122), "Kalkulator diety", font=bold(58), fill=WHITE)
 d.text((x, 190), "zagranicznej", font=bold(58), fill=WHITE)
-d.text((x, 268), "w Excelu – z drukiem delegacji", font=reg(28), fill=LIGHT)
-y = 340
-for t in ("Bez makr, wszystko liczą formuły", "Kursy NBP pobierane automatycznie",
-          "120 krajów – stawki z rozporządzenia", "Gotowy druk polecenia wyjazdu"):
+d.text((x, 258), "i krajowej", font=bold(58), fill=WHITE)
+d.text((x, 336), "w Excelu – z drukiem delegacji", font=reg(28), fill=LIGHT)
+y = 396
+for t in ("Bez makr, wszystko liczą formuły", "Kursy NBP i stawki 120 krajów",
+          "Dieta krajowa wg § 7 rozporządzenia", "Gotowy druk polecenia wyjazdu"):
     d.ellipse((x, y + 9, x + 12, y + 21), fill=YELLOW)
     d.text((x + 26, y), t, font=reg(25), fill=WHITE)
-    y += 44
+    y += 40
 d.text((x, 572), "Licencja MIT  ·  Microsoft 365 / Excel 2024 na Windows", font=reg(19), fill=LIGHT)
 
 img.save(f"{root}/docs/social-preview.png", optimize=True)
