@@ -51,7 +51,7 @@ Najnowsza wersja, bez instalacji. Starsze wersje i opis zmian: [Wydania](https:/
    - **sekcja 2** – kolejne kraje z chwilą przekroczenia granicy (samolot: start z ostatniego lotniska w kraju), liczbą zapewnionych posiłków, miejscowością i kosztami przejazdu. W wierszu **Powrót** wpisz przekroczenie granicy PL w drodze powrotnej (samolot: lądowanie);
    - **sekcja 5** – noclegi wg rachunków i inne wydatki (kwoty w walutach obcych przeliczają się po kursie NBP);
    - arkusz **Ryczałty** – czy podróż była samochodem, noclegi bez rachunku i dojazdy z/do dworca lub lotniska w każdej miejscowości. Ryczałty liczą się same i trafiają do sekcji 5.
-3. **Kontrola danych** u góry arkusza pokazuje `OK` albo opis błędu, a pole z błędem podświetla się na czerwono. Kafelki pokazują dietę do wypłaty, wydatki i kwotę ogółem do rozliczenia.
+3. **Kontrola danych** u góry arkusza pokazuje `OK` albo opis błędu, a pole z błędem podświetla się na czerwono. Kafelki pokazują kwotę do wypłaty (dieta i ryczałty – wydatki bez rachunków), wydatki wg rachunków (z zaliczki na wydatki) i kwotę ogółem do rozliczenia.
 4. Drukuj arkusz **Raport** (1 strona) albo **Delegacja** (2 strony): `Ctrl+P` albo *Plik → Eksportuj → PDF*.
 
 Więcej wskazówek jest w arkuszu **Instrukcja** w pliku.

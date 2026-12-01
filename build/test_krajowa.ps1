@@ -11,7 +11,7 @@ $S = "F$E0"; $O = "G$E0"; $K = "H$E0"   # śniadania, obiady, kolacje (etap 1)
 $dzien = "D$E0=;E$E0=;$S=0;$W=2026-11-03 06:00"
 $noc = "C$($L.KO0 + 2)"
 $przypadki = @(
-    @{ N = "przykład z build_krajowa.py (Gdańsk, 61,5 h, 2 śniadania)"; Set = ""; E1 = "OK"; Dieta = "112,50"; Ogolem = "592,50"; Slownie = "pięćset dziewięćdziesiąt dwa złote i 50/100" },
+    @{ N = "przykład z build_krajowa.py (Gdańsk, 61,5 h, 2 śniadania)"; Set = ""; E1 = "OK"; Dieta = "112,50"; Wyplata = "112,50 zł"; Ogolem = "592,50"; Slownie = "pięćset dziewięćdziesiąt dwa złote i 50/100" },
     @{ N = "7 h 59 min → brak diety"; Set = "$dzien;$P=2026-11-03 13:59"; E1 = "OK"; Dieta = "-" },
     @{ N = "8 h → 50% (próg włącznie)"; Set = "$dzien;$P=2026-11-03 14:00"; E1 = "OK"; Dieta = "22,50" },
     @{ N = "12 h → 50% (próg włącznie)"; Set = "$dzien;$P=2026-11-03 18:00"; E1 = "OK"; Dieta = "22,50" },
@@ -32,7 +32,7 @@ $przypadki = @(
     @{ N = "przyjazd przed wyjazdem z domu"; Set = "D$E0=2026-11-03 05:00"; E1 = "Przyjazd i wyjazd muszą być w kolejności" },
     @{ N = "więcej posiłków niż dób"; Set = "$S=4"; E1 = "Więcej posiłków niż dni" },
     @{ N = "ryczałt za nocleg 150% diety"; Set = "Ryczałty!E10=1"; E1 = "OK"; Ogolem = "660,00" },
-    @{ N = "ryczałty: nocleg + komunikacja miejscowa 3 doby × 20%"; Set = "Ryczałty!F5=tak;Ryczałty!E10=1"; E1 = "OK"; Dieta = "112,50"; Ogolem = "687,00" },
+    @{ N = "ryczałty: nocleg + komunikacja miejscowa 3 doby × 20%"; Set = "Ryczałty!F5=tak;Ryczałty!E10=1"; E1 = "OK"; Dieta = "112,50"; Wyplata = "207,00 zł"; Ogolem = "687,00" },
     @{ N = "ryczałty: więcej noclegów bez rachunku niż nocy"; Set = "Ryczałty!E10=3"; E1 = "Więcej noclegów bez rachunku" },
     @{ N = "słownie: pusty druk → puste pole"; Set = "$W=;$P=;C$E0=;D$E0=;E$E0=;$S=;$noc="; E1 = "Uzupełnij wyjazd"; Slownie = "" }
 )
@@ -53,6 +53,7 @@ try {
             if ($p.Dieta -and $dieta -ne $p.Dieta) { $wynik += "dieta: '$dieta', oczekiwano '$($p.Dieta)'  ($($k.Range("B$($L.RN)").Text))" }
             $d = $wb.Worksheets.Item("Delegacja")
             $og = $L.OG
+            if ($p.Wyplata -and $k.Range("I2").Text -ne $p.Wyplata) { $wynik += "do wypłaty: $($k.Range("I2").Text), oczekiwano $($p.Wyplata)" }
             if ($p.Ogolem) {
                 $ok = $k.Range("C$($L.KT)").Text
                 if ($ok -ne $p.Ogolem) { $wynik += "ogółem: $ok, oczekiwano $($p.Ogolem)" }

@@ -547,10 +547,13 @@ for ref in (f"D{E0}:D{RET}", f"I{E0}:J{E1}", WYJ, POW, DKURS, DPOL):
 kal[f"D{E0}"].comment = Comment("Podróż lądowa: chwila przekroczenia granicy.\nSamolot: start z ostatniego lotniska w kraju (§12).\nKolejny etap: wjazd do kolejnego kraju.", "Kalkulator")
 kal[f"D{RET}"].comment = Comment("Podróż lądowa: przekroczenie granicy w drodze powrotnej.\nSamolot: lądowanie na pierwszym lotnisku w kraju.", "Kalkulator")
 # kafelki z wynikiem (wiersze 1–2, kolumny I:N)
-# do wypłaty jest zawsze dieta; pozostałe wydatki serwisant pokrywa z zaliczki na wydatki (poza kalkulatorem)
-KAFLE = [("I", "J", f'="Do wypłaty – dieta"&IF($E$1<>"OK","",IFERROR(" ("&TEXTJOIN(" + ",TRUE,FILTER(FIXED(C{V0+2}:C{VL},2)&" "&B{V0+2}:B{VL},C{V0+2}:C{VL}<>0))&")",""))',
-          f"=M{RS}"),
-         ("K", "L", '="Wydatki (z zaliczki na wydatki)"', f"=F{KT}-M{RS}"),
+# do wypłaty: dieta + ryczałty (wydatki bez rachunków, pokryte z własnych pieniędzy);
+# pozostałe wydatki (wg rachunków) serwisant pokrywa z zaliczki na wydatki (poza kalkulatorem)
+RYC_PLN = f"SUM(F{KO['Ryczałty za dojazdy']},F{KO['Noclegi – ryczałt']})"
+KAFLE = [("I", "J", f'="Do wypłaty – dieta"&IF($E$1<>"OK","",IFERROR(" ("&TEXTJOIN(" + ",TRUE,FILTER(FIXED(C{V0+2}:C{VL},2)&" "&B{V0+2}:B{VL},C{V0+2}:C{VL}<>0))&")",""))'
+          f'&IF({RYC_PLN}>0," + ryczałty","")',
+          f"=M{RS}+{RYC_PLN}"),
+         ("K", "L", '="Wydatki (z zaliczki na wydatki)"', f"=F{KT}-M{RS}-{RYC_PLN}"),
          ("M", "N", '="Ogółem do rozliczenia"', f"=F{KT}")]
 kafelki(kal, F, KAFLE)
 
@@ -765,7 +768,7 @@ txt = [
     ("    Plik pobrany z internetu otwiera się w Widoku chronionym – kliknij „Włącz edytowanie” (i „Włącz zawartość”, jeśli Excel zapyta), inaczej kursy się nie pobiorą.", None),
     ("    Jeśli kursy się nie odświeżyły: Ctrl+Alt+F9.", None),
     ("    Gdy kursy nie pobierają się wcale (np. sieć firmowa blokuje api.nbp.pl): w arkuszu „Kursy NBP” wpisz kurs ręczny z datą notowania i nr tabeli (kolumny F–H) – zastąpi kurs z NBP.", None),
-    ("5. „Kontrola danych” (góra arkusza) pokazuje OK albo opis błędu w danych. Kafelki obok pokazują kwotę do wypłaty (zawsze dieta), wydatki pokrywane z zaliczki na wydatki i ogółem do rozliczenia.", None),
+    ("5. „Kontrola danych” (góra arkusza) pokazuje OK albo opis błędu w danych. Kafelki obok pokazują kwotę do wypłaty (dieta i ryczałty), wydatki wg rachunków pokrywane z zaliczki na wydatki i ogółem do rozliczenia.", None),
     ("    Arkusze są chronione bez hasła – można wpisywać tylko w żółte pola. Żeby zmienić coś innego: Recenzja → Nie chroń arkusza.", None),
     ("6. Wydruk: przejdź do arkusza „Raport” i naciśnij Ctrl+P (albo Plik → Eksportuj → PDF). Raport mieści się na jednej stronie A4.", None),
     ("7. Druk delegacji: arkusz „Delegacja” (polecenie wyjazdu + rachunek kosztów podróży, 2 strony A4) wypełnia się sam z Kalkulatora.", None),

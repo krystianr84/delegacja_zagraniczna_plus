@@ -345,9 +345,11 @@ kal.add_data_validation(vd)
 for ref in (f"D{E0}:E{E1}", WYJ, POW, DPOL):
     vd.add(ref)
 
-# kafelki z wynikiem (wiersze 1–2, kolumny I:N): do wypłaty jest zawsze dieta; pozostałe wydatki – z zaliczki na wydatki
-kafelki(kal, F, [("I", "J", '="Do wypłaty – dieta"', f"={DIETA}"),
-                 ("K", "L", '="Wydatki (z zaliczki na wydatki)"', f"=C{KT}-N({DIETA})"),
+# kafelki z wynikiem (wiersze 1–2, kolumny I:N): do wypłaty dieta + ryczałty (wydatki bez rachunków);
+# pozostałe wydatki (wg rachunków) – z zaliczki na wydatki
+RYC_ZL = f"SUM(C{KO['Ryczałty za dojazdy']},C{KO['Noclegi – ryczałt']})"
+kafelki(kal, F, [("I", "J", f'="Do wypłaty – dieta"&IF({RYC_ZL}>0," + ryczałty","")', f"=N({DIETA})+{RYC_ZL}"),
+                 ("K", "L", '="Wydatki (z zaliczki na wydatki)"', f"=C{KT}-N({DIETA})-{RYC_ZL}"),
                  ("M", "N", '="Ogółem do rozliczenia"', f"=C{KT}")])
 
 # pola wymagane (pomarańczowa ramka) i legenda kolorów
@@ -488,7 +490,7 @@ txt = [
     ("2. Sekcja 1: wpisz wyjazd i powrót (data i godzina, np. 03.11.2026 06:00) – od wyjazdu do powrotu liczy się dieta.", None),
     ("    Wyjazd i powrót dotyczą miejscowości rozpoczęcia i zakończenia podróży wskazanej w poleceniu wyjazdu (dom albo siedziba pracodawcy).", None),
     ("3. Sekcja 2: miejscowości docelowe (każda w osobnym wierszu), godziny przyjazdu i wyjazdu (do druku), zapewnione posiłki i koszty przejazdów.", None),
-    ("4. „Kontrola danych” (góra arkusza) pokazuje OK albo opis błędu w danych. Kafelki obok pokazują kwotę do wypłaty (dieta), wydatki i ogółem do rozliczenia.", None),
+    ("4. „Kontrola danych” (góra arkusza) pokazuje OK albo opis błędu w danych. Kafelki obok pokazują kwotę do wypłaty (dieta i ryczałty), wydatki wg rachunków i ogółem do rozliczenia.", None),
     ("    Arkusze są chronione bez hasła – można wpisywać tylko w żółte pola. Żeby zmienić coś innego: Recenzja → Nie chroń arkusza.", None),
     ("5. Wydruk: arkusz „Raport” (Ctrl+P albo Plik → Eksportuj → PDF) mieści się na jednej stronie A4.", None),
     ("6. Druk delegacji: arkusz „Delegacja” (polecenie wyjazdu + rachunek kosztów podróży, 2 strony A4) wypełnia się sam z Kalkulatora.", None),

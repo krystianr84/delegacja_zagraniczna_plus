@@ -10,14 +10,14 @@ $kontrolny = "C15=Węgry;D15=2026-09-28 12:00;E15=0;C16=;D16=;E16=;D20=2026-10-0
 $noc = "C$($L.KO0 + 2)"; $inne = "C$($L.KO0 + 4)"
 $bezKraju = "C15=;D15=;E15=;C16=;D16=;E16=;$noc="
 $przypadki = @(
-    @{ N = "przykład z build.py (Niemcy + Austria)"; Set = ""; E1 = "OK"; Dieta = "930,46"; Ogolem = "2 570,96"; Slownie = "dwa tysiące pięćset siedemdziesiąt złotych i 96/100" },
+    @{ N = "przykład z build.py (Niemcy + Austria)"; Set = ""; E1 = "OK"; Dieta = "930,46"; Wyplata = "930,46 zł"; Ogolem = "2 570,96"; Slownie = "dwa tysiące pięćset siedemdziesiąt złotych i 96/100" },
     @{ N = "przypadek kontrolny (Węgry)"; Set = $kontrolny; E1 = "OK"; Dieta = "834,92" },
     @{ N = "krótki wyjazd 7,5 h → 1/3 diety"; Set = "C16=;D16=;E16=;E15=1;D20=2026-09-14 18:00"; E1 = "OK"; Dieta = "38,77" },
     @{ N = "dwie miejscowości w Niemczech = jeden pobyt (jak przykład)"; Set = "E15=1;C16=Niemcy;D16=2026-09-15 18:00;E16=1;F16=0;G16=0;C17=Austria;D17=2026-09-16 14:00;E17=2;F17=0;G17=0"; E1 = "OK"; Dieta = "930,46" },
     @{ N = "trzy miejscowości w Niemczech = jeden pobyt"; Set = "C16=Niemcy;D16=2026-09-15 08:00;E16=0;F16=0;G16=0;C17=Niemcy;D17=2026-09-15 20:00;E17=0;F17=0;G17=0;C18=Austria;D18=2026-09-16 14:00;E18=2;F18=0;G18=0"; E1 = "OK"; Dieta = "930,46" },
     @{ N = "posiłki ponad doby grupy etapów z tym samym krajem"; Set = "E15=2;C16=Niemcy;D16=2026-09-15 18:00;E16=2;F16=0;G16=0;C17=Austria;D17=2026-09-16 14:00;E17=2;F17=0;G17=0"; E1 = "Więcej posiłków niż dni" },
     @{ N = "ryczałty: samochodem (domyślnie) → tylko nocleg 25% limitu"; Set = "Ryczałty!I10=1;Ryczałty!K10=tam i z powrotem"; E1 = "OK"; Ogolem = "2 754,44" },
-    @{ N = "ryczałty: nocleg + dojazd z dworca + komunikacja miejscowa"; Set = "Ryczałty!I5=nie;Ryczałty!I10=1;Ryczałty!K10=tam i z powrotem"; E1 = "OK"; Dieta = "930,46"; Ogolem = "3 103,26" },
+    @{ N = "ryczałty: nocleg + dojazd z dworca + komunikacja miejscowa"; Set = "Ryczałty!I5=nie;Ryczałty!I10=1;Ryczałty!K10=tam i z powrotem"; E1 = "OK"; Dieta = "930,46"; Wyplata = "1 462,76 zł"; Ogolem = "3 103,26" },
     @{ N = "ryczałty: dojazd w jedną stronę, bez komunikacji"; Set = "Ryczałty!I5=nie;Ryczałty!I6=nie;Ryczałty!K11=w jedną stronę"; E1 = "OK"; Ogolem = "2 694,00" },
     @{ N = "ryczałty: więcej noclegów bez rachunku niż nocy"; Set = "Ryczałty!I10=3"; E1 = "Więcej noclegów bez rachunku" },
     @{ N = "pusty etap między krajami"; Set = "C16=;D16=;E16=;C17=Austria;D17=2026-09-16 14:00"; E1 = "Nie zostawiaj pustego etapu" },
@@ -57,6 +57,7 @@ try {
             $e1 = $k.Range("E1").Text
             if (-not $e1.StartsWith($p.E1)) { $wynik += "kontrola: '$e1', oczekiwano '$($p.E1)...'" }
             if ($p.Dieta -and $k.Range("M$($L.RS)").Text -ne $p.Dieta) { $wynik += "dieta: $($k.Range("M$($L.RS)").Text), oczekiwano $($p.Dieta)" }
+            if ($p.Wyplata -and $k.Range("I2").Text -ne $p.Wyplata) { $wynik += "do wypłaty: $($k.Range("I2").Text), oczekiwano $($p.Wyplata)" }
             if ($p.Ogolem) {
                 $og = $k.Range("F$($L.KT)").Text
                 if ($og -ne $p.Ogolem) { $wynik += "ogółem: $og, oczekiwano $($p.Ogolem)" }

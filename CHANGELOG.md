@@ -18,6 +18,7 @@ Numer wersji jest widoczny w nagłówku arkusza Kalkulator i w arkuszu Instrukcj
 
 **Zmieniono**
 - Pole „Data kursu NBP” (K7) nazywa się „Data przedłożenia rachunku”, a opcja trybu kursu „dzień przed datą kursu” – „ostatni dzień roboczy przed datą przedłożenia”. Sposób wyboru kursu bez zmian; komunikaty kontroli danych i Instrukcja odnoszą się do daty przedłożenia rachunku.
+- Kafelek „Do wypłaty” obejmuje dietę i ryczałty (wydatki bez rachunków pokryte z własnych pieniędzy; etykieta „+ ryczałty”), a „Wydatki (z zaliczki na wydatki)” – tylko wydatki wg rachunków (poprawka wydania 2.7 z 01.12.2026).
 - Pozycje „Ryczałty za dojazdy” i „Noclegi – ryczałt” w Kalkulatorze są liczone (nie wpisuje się ich ręcznie). `przenies_dane.ps1` przenosi też pola arkusza „Ryczałty” i pomija pola, które w nowej wersji są liczone.
 
 ## 2.6 (29.11.2026)
