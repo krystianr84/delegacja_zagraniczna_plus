@@ -35,8 +35,8 @@ body:
   - type: input
     id: kurs
     attributes:
-      label: Data kursu i tryb
-      placeholder: 10.09.2026, dzień przed datą kursu
+      label: Data przedłożenia rachunku i tryb kursu
+      placeholder: 10.09.2026, ostatni dzień roboczy przed datą przedłożenia
     validations:
       required: true
   - type: input

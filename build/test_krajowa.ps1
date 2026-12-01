@@ -31,6 +31,9 @@ $przypadki = @(
     @{ N = "pusty wiersz między miejscowościami"; Set = "C$($E0 + 2)=Gdynia"; E1 = "Nie zostawiaj pustego wiersza" },
     @{ N = "przyjazd przed wyjazdem z domu"; Set = "D$E0=2026-11-03 05:00"; E1 = "Przyjazd i wyjazd muszą być w kolejności" },
     @{ N = "więcej posiłków niż dób"; Set = "$S=4"; E1 = "Więcej posiłków niż dni" },
+    @{ N = "ryczałt za nocleg 150% diety"; Set = "Ryczałty!E10=1"; E1 = "OK"; Ogolem = "660,00" },
+    @{ N = "ryczałty: nocleg + komunikacja miejscowa 3 doby × 20%"; Set = "Ryczałty!F5=tak;Ryczałty!E10=1"; E1 = "OK"; Dieta = "112,50"; Ogolem = "687,00" },
+    @{ N = "ryczałty: więcej noclegów bez rachunku niż nocy"; Set = "Ryczałty!E10=3"; E1 = "Więcej noclegów bez rachunku" },
     @{ N = "słownie: pusty druk → puste pole"; Set = "$W=;$P=;C$E0=;D$E0=;E$E0=;$S=;$noc="; E1 = "Uzupełnij wyjazd"; Slownie = "" }
 )
 $x = New-Object -ComObject Excel.Application

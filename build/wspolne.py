@@ -214,7 +214,7 @@ def druk_delegacji(dele, F, p):
     """Arkusz „Delegacja”: str. 1 polecenie wyjazdu służbowego, str. 2 rachunek kosztów podróży (wzór DELEGACJA.pdf).
     p – źródła danych w Kalkulatorze (formuły w składni angielskiej):
       pole: funkcja adres pola sekcji 1 → odwołanie (np. "C8" → "Kalkulator!$C$8"); pola: słownik PRAC, STAN, CEL,
-            NR, DPOL, SROD, ZAL, TERM, DOW → adres;
+            NR, DPOL, SROD, ZAL, TERM, DOW → adres; opcjonalnie DPRZED (data przedłożenia rachunku – pod „Niniejszy rachunek przedkładam”);
       uwaga: formuła ostrzeżenia w B1 (drukuje się przy błędnych danych);
       MIEJSCA, PRZYJ, WYJAZ: tablice (miejscowości etapów, przyjazd do nich, wyjazd z nich); AKTYWNE: warunek tablicowy
             wiersza etapu (do listy „do …”); N_ET: liczba etapów; DOM, START, KONIEC: miejscowość i chwile wyjazdu/powrotu;
@@ -427,7 +427,10 @@ def druk_delegacji(dele, F, p):
         frame(f"I{r}")
     frame(f"F{ZW}:F{ZW+1}")
     dtxt(f"F{ZW+2}", "Niniejszy rachunek przedkładam", f8, v="top", merge=f"F{ZW+2}:I{ZW+2}")
-    dtxt(f"F{ZW+4}", DOTS(10), f8, h="center", v="bottom", merge=f"F{ZW+4}:G{ZW+4}")
+    # data przedłożenia rachunku (opcjonalnie: pole DPRZED w p["pola"]; brak/puste → kropki)
+    dprz = K("DPRZED") if "DPRZED" in p["pola"] else None
+    dtxt(f"F{ZW+4}", None if dprz else DOTS(10), f8, h="center", v="bottom", merge=f"F{ZW+4}:G{ZW+4}",
+         formula=f'=IF({dprz}="","{DOTS(10)}",{dmy(dprz)})' if dprz else None)
     dtxt(f"H{ZW+4}", DOTS(12), f8, h="center", v="bottom", merge=f"H{ZW+4}:I{ZW+4}")
     dtxt(f"F{ZW+5}", "data", f_ds, h="center", v="top", merge=f"F{ZW+5}:G{ZW+5}")
     dtxt(f"H{ZW+5}", "podpis", f_ds, h="center", v="top", merge=f"H{ZW+5}:I{ZW+5}")

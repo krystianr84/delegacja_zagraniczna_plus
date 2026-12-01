@@ -36,7 +36,7 @@ body:
     attributes:
       label: Komunikat „Kontrola danych”
       description: Tekst z góry arkusza Kalkulator.
-      placeholder: Brak kursu NBP – sprawdź datę kursu i internet albo wpisz kurs ręcznie (arkusz Kursy NBP)
+      placeholder: Brak kursu NBP – sprawdź datę przedłożenia rachunku i internet albo wpisz kurs ręcznie (arkusz Kursy NBP)
   - type: textarea
     id: opis
     attributes:

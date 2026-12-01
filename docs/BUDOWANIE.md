@@ -64,13 +64,13 @@ Bez argumentu `build.py` i skrypty działają na roboczym pliku `Kalkulator_dele
 
 ## Testy
 
-`build/test.ps1` otwiera plik w Excelu (bez zapisywania) i sprawdza 16 przypadków: przykład z `build.py`, przypadek kontrolny (Węgry), krótki wyjazd (1/3 diety), pusty etap między krajami, tekst zamiast daty, nadmiar posiłków, powrót przed wjazdem, brak kursu, kurs ręczny (poprawny i bez nr tabeli) oraz kwotę słownie na druku Delegacji (odmiana złoty/złote/złotych, puste pole przy zerze). Dla poprawnych danych porównuje kwoty diety i ogółem (także na druku Delegacji) i szuka błędów `#...` we wszystkich arkuszach. NBP chwilowo odrzuca zapytania po kilkuset w krótkim czasie – test wtedy czeka i przelicza ponownie, więc całość może potrwać kilka minut. Kod wyjścia 1 oznacza, że któryś test nie przeszedł.
+`build/test.ps1` otwiera plik w Excelu (bez zapisywania) i sprawdza 23 przypadki: przykład z `build.py`, przypadek kontrolny (Węgry), krótki wyjazd (1/3 diety), kilka miejscowości w jednym kraju (jeden pobyt, posiłki w grupie etapów), ryczałty (nocleg, dojazd z dworca, komunikacja miejscowa, nadmiar noclegów), pusty etap między krajami, tekst zamiast daty, nadmiar posiłków, powrót przed wjazdem, brak kursu, kurs ręczny (poprawny i bez nr tabeli) oraz kwotę słownie na druku Delegacji (odmiana złoty/złote/złotych, puste pole przy zerze). Dla poprawnych danych porównuje kwoty diety i ogółem (także na druku Delegacji) i szuka błędów `#...` we wszystkich arkuszach. NBP chwilowo odrzuca zapytania po kilkuset w krótkim czasie – test wtedy czeka i przelicza ponownie, więc całość może potrwać kilka minut. Kod wyjścia 1 oznacza, że któryś test nie przeszedł.
 
 ```bash
 pwsh -NoProfile -File build/test.ps1                      # domyślnie wydanie/Kalkulator_delegacji_zagranicznej.xlsx
 ```
 
-`build/test_krajowa.ps1` sprawdza 21 przypadków kalkulatora krajowego: przykład z `build_krajowa.py`, wszystkie progi § 7 (7:59, 8:00, 12:00 i 12:01 h, 24 h, doba + 8 h i doba + 8 h 01 min), posiłki (dieta do zera, całodzienne wyżywienie), podróż do miejscowości zamieszkania, przejazd powrotny w kwocie ogółem i na druku, każdą regułę kontroli danych i puste pole słownie. Nie potrzebuje internetu.
+`build/test_krajowa.ps1` sprawdza 24 przypadki kalkulatora krajowego: przykład z `build_krajowa.py`, wszystkie progi § 7 (7:59, 8:00, 12:00 i 12:01 h, 24 h, doba + 8 h i doba + 8 h 01 min), posiłki (dieta do zera, całodzienne wyżywienie), podróż do miejscowości zamieszkania, przejazd powrotny w kwocie ogółem i na druku, każdą regułę kontroli danych, ryczałty (nocleg 150%, komunikacja miejscowa 20%, nadmiar noclegów) i puste pole słownie. Nie potrzebuje internetu.
 
 ```bash
 pwsh -NoProfile -File build/test_krajowa.ps1              # domyślnie wydanie/Kalkulator_delegacji_krajowej.xlsx

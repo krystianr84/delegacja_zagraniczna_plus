@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 PUSTY = "--pusty" in sys.argv[1:]   # pusty szablon: bez przykładowych danych (zostają tylko wartości domyślne)
 OUT = ARGS[0] if ARGS else os.path.join(HERE, "..", "Kalkulator_delegacji_krajowej.xlsx")
-WERSJA, WERSJA_DATA = "1.0", "29.11.2026"
+WERSJA, WERSJA_DATA = "1.1", "01.12.2026"
 DIETA_ZL = 45   # § 7 ust. 1 (od 01.01.2023)
 F = {}  # formuły wpisywane później przez Excel (Formula2)
 src_rozp = "Rozp. MPiPS z 29.01.2013, t.j. Dz.U. 2023 poz. 2190"
@@ -25,6 +25,7 @@ par = wb.create_sheet("Parametry")
 ins = wb.create_sheet("Instrukcja")
 rap = wb.create_sheet("Raport")
 dele = wb.create_sheet("Delegacja")
+ryc = wb.create_sheet("Ryczałty")
 przygotuj_arkusze(wb)
 
 # ---------------- Parametry ----------------
@@ -39,15 +40,17 @@ P = [
     (4, "Potrącenie za śniadanie (% diety)", 0.25, "0%", f"{src_rozp}, § 7 ust. 4 pkt 1"),
     (5, "Potrącenie za obiad (% diety)", 0.50, "0%", f"{src_rozp}, § 7 ust. 4 pkt 2"),
     (6, "Potrącenie za kolację (% diety)", 0.25, "0%", f"{src_rozp}, § 7 ust. 4 pkt 3"),
+    (7, "Ryczałt za nocleg bez rachunku (% diety)", 1.50, "0%", f"{src_rozp}, § 8 ust. 3"),
+    (8, "Ryczałt na komunikację miejscową (% diety za rozpoczętą dobę)", 0.20, "0%", f"{src_rozp}, § 9 ust. 1"),
 ]
 for r, l, v, fm_, s in P:
     par[f"B{r}"] = l
     inp(par[f"C{r}"], v, fm_)
     note(par, f"D{r}", "Źródło: " + s)
 STAWKA = "Parametry!$C$3"
-note(par, "B8", "Po zmianie rozporządzenia wystarczy poprawić stawkę w C3 – kalkulator przeliczy się sam.")
-note(par, "B9", "Pracodawca spoza sfery budżetowej może w regulaminie ustalić wyższą dietę, ale nie niższą niż z rozporządzenia (art. 77⁵ § 5 KP).")
-note(par, "B10", "Nadwyżka ponad stawkę z rozporządzenia nie korzysta ze zwolnienia z PIT (art. 21 ust. 1 pkt 16 lit. a ustawy o PIT).")
+note(par, "B10", "Po zmianie rozporządzenia wystarczy poprawić stawkę w C3 – kalkulator przeliczy się sam.")
+note(par, "B11", "Pracodawca spoza sfery budżetowej może w regulaminie ustalić wyższą dietę, ale nie niższą niż z rozporządzenia (art. 77⁵ § 5 KP).")
+note(par, "B12", "Nadwyżka ponad stawkę z rozporządzenia nie korzysta ze zwolnienia z PIT (art. 21 ust. 1 pkt 16 lit. a ustawy o PIT).")
 
 # ---------------- Kalkulator: stałe układu ----------------
 # sekcja 1: dwie kolumny pól – lewa (B: etykieta, C:G wartość), prawa (I:J etykieta, K:L wartość)
@@ -191,6 +194,79 @@ F[f"Kalkulator!B{RN}"] = (
     f'&IF(G{R0}=0,"brak",IF(G{R0}<=8,"do 8 h – 50% diety","ponad 8 h – 100% diety")))'
     f'&IF(K{R0}>0,"; potrącenie za zapewnione posiłki (§ 7 ust. 4)"&IF(I{R0}<K{R0}," – dieta nie spada poniżej zera",""),"")&"."))')
 
+# ---------------- Ryczałty (§ 8 ust. 3–5, § 9) ----------------
+RY0 = 10
+RY1 = RY0 + ETAPY - 1
+RYS = RY1 + 1           # suma ryczałtów za noclegi
+RK = RYS + 3            # rozpoczęte doby podróży; RK + 1 = ryczałt na komunikację miejscową
+RY_KOM = "'Ryczałty'!$F$5"
+RYCZ = {"Noclegi – ryczałt": f"$F${RYS}", "Ryczałty za dojazdy": f"$F${RK+1}"}
+for c, w in {"A": 2, "B": 12, "C": 24, "D": 14, "E": 14, "F": 14}.items():
+    ryc.column_dimensions[c].width = w
+ryc["B1"] = "Ryczałty za noclegi i dojazdy"
+ryc["B1"].font = f_title
+ryc["B2"] = "wg § 8 ust. 3–5 i § 9 rozporządzenia MPiPS z 29.01.2013 · wynik trafia do sekcji 4 Kalkulatora"
+ryc["B2"].font = f_sub
+sec(ryc, 4, "1. Ustawienia", "F")
+ryc["B5"] = "Ryczałt na komunikację miejscową (ponoszę koszty dojazdów na miejscu)?"
+ryc["B5"].font = f_bold
+inp(ryc["F5"], "nie")
+ryc["F5"].alignment = Alignment(horizontal="center")
+dv(ryc, '"tak,nie"', "F5")
+note(ryc, "G5", "§ 9 ust. 2: nie przysługuje, jeśli pracownik nie ponosi kosztów dojazdów (np. jeździ samochodem służbowym).")
+sec(ryc, RY0 - 2, "2. Ryczałt za noclegi bez rachunku (§ 8 ust. 3–5)", "F")
+hdr(ryc, RY0 - 1, "BCDEF", ["Etap", "Miejscowość", "Noce w miejscowości", "Noclegi bez rachunku (szt.)", "Ryczałt (zł)"], 42)
+for i in range(ETAPY):
+    r, k = RY0 + i, E0 + i
+    on = f'Kalkulator!C{k}=""'
+    przyj = f"Kalkulator!D{k}"
+    pocz = f"Kalkulator!{WYJ}" if i == 0 else f'IF(Kalkulator!E{k-1}<>"",Kalkulator!E{k-1},Kalkulator!{WYJ})'
+    kon = (f'IF(AND(Kalkulator!C{k+1}<>"",Kalkulator!D{k+1}<>""),Kalkulator!D{k+1},Kalkulator!{POW})'
+           if i < ETAPY - 1 else f"Kalkulator!{POW}")
+    ryc[f"B{r}"] = f"Etap {i+1}"
+    ryc[f"B{r}"].border = box
+    ryc[f"B{r}"].alignment = Alignment(horizontal="center")
+    out(ryc[f"C{r}"])
+    out(ryc[f"D{r}"], "0")
+    inp(ryc[f"E{r}"], fmt="0")
+    out(ryc[f"F{r}"], M2, bold=True)
+    for c in "CDE":
+        ryc[f"{c}{r}"].alignment = Alignment(horizontal="center")
+    F[f"'Ryczałty'!C{r}"] = f'=IF({on},"",Kalkulator!C{k})'
+    # noce: od przyjazdu (puste = wyjazd z poprzedniej miejscowości / z domu) do wyjazdu (puste = przyjazd do kolejnej / powrót)
+    F[f"'Ryczałty'!D{r}"] = (f'=IF({on},"",IFERROR(MAX(0,INT(IF(Kalkulator!E{k}<>"",Kalkulator!E{k},{kon}))'
+                             f'-INT(IF({przyj}<>"",{przyj},{pocz}))),0))')
+    F[f"'Ryczałty'!F{r}"] = f'=IF({on},"",ROUND(N(E{r})*{STAWKA}*Parametry!$C$7,2))'
+ryc[f"B{RYS}"] = "RAZEM (zł)"
+for c in "BCDEF":
+    ryc[f"{c}{RYS}"].fill = fill_tot
+    ryc[f"{c}{RYS}"].font = f_total
+    ryc[f"{c}{RYS}"].border = box
+F[f"'Ryczałty'!F{RYS}"] = f"=SUM(F{RY0}:F{RY1})"
+ryc[f"F{RYS}"].number_format = M2
+sec(ryc, RK - 1, "3. Ryczałt na komunikację miejscową (§ 9)", "F")
+ryc[f"B{RK}"] = "Rozpoczęte doby podróży (od wyjazdu do powrotu)"
+ryc[f"B{RK+1}"] = "Ryczałt (zł)"
+ryc[f"B{RK+1}"].font = f_bold
+out(ryc[f"F{RK}"], "0")
+out(ryc[f"F{RK+1}"], M2, bold=True)
+ryc[f"F{RK+1}"].fill = fill_tot
+F[f"'Ryczałty'!F{RK}"] = f'=IF(N(Kalkulator!E{R0})=0,"",ROUNDUP(ROUND(Kalkulator!E{R0}*60,0)/1440,0))'
+F[f"'Ryczałty'!F{RK+1}"] = f'=IF(OR({RY_KOM}<>"tak",F{RK}=""),0,ROUND(F{RK}*{STAWKA}*Parametry!$C$8,2))'
+vr = DataValidation(type="whole", operator="greaterThanOrEqual", formula1="0", allow_blank=True,
+                    showErrorMessage=True, error="Wpisz liczbę całkowitą ≥ 0.")
+ryc.add_data_validation(vr)
+vr.add(f"E{RY0}:E{RY1}")
+blad(ryc, f"E{RY0}:E{RY1}", f'N(E{RY0})>N(D{RY0})')
+ryc.conditional_formatting.add(f"B{RY0}:F{RY1}", FormulaRule(formula=[f'$C{RY0}=""'], fill=p_off, font=f_off))
+for r, t in enumerate([
+        "Noce w miejscowości – liczone z dat przyjazdu i wyjazdu (Kalkulator, sekcja 2). Noclegi z rachunkiem wpisz kwotą w sekcji 4 Kalkulatora (limit: 20-krotność diety za dobę hotelową).",
+        "Ryczałt za nocleg bez rachunku: 150% diety, gdy nocleg trwa co najmniej 6 godzin między 21:00 a 7:00 (§ 8 ust. 3–4); nie przysługuje za czas przejazdu",
+        "    ani gdy pracodawca uzna, że pracownik może codziennie wracać do domu (§ 8 ust. 5), ani przy zapewnionym bezpłatnym noclegu.",
+        "Komunikacja miejscowa: 20% diety za każdą rozpoczętą dobę pobytu w podróży (§ 9 ust. 1); nie przysługuje, gdy pracownik nie ponosi kosztów dojazdów (§ 9 ust. 2).",
+        "Procenty i stawka diety: arkusz „Parametry”."], start=RK + 3):
+    note(ryc, f"B{r}", t)
+
 # sekcja 4: pozostałe koszty podróży (wpisywane kwotami, do rachunku kosztów)
 S4 = RN + 2
 sec(kal, S4, "4. Pozostałe koszty podróży (do rachunku kosztów w arkuszu „Delegacja”)", "L")
@@ -199,9 +275,9 @@ KO0 = S4 + 2
 KO = {}
 przyklad4 = {} if PUSTY else {"Noclegi wg rachunków": 480}
 UWAGI = {
-    "Ryczałty za dojazdy": f'="Ryczałt na dojazdy komunikacją miejscową: 20% diety ("&FIXED({STAWKA}*0.2,2)&" zł) za każdą rozpoczętą dobę pobytu."',
+    "Ryczałty za dojazdy": '="Liczone automatycznie w arkuszu „Ryczałty” (komunikacja miejscowa: 20% diety za rozpoczętą dobę, § 9)."',
     "Noclegi wg rachunków": f'="Limit za nocleg wg rachunku: 20-krotność diety ("&FIXED({STAWKA}*20,2)&" zł) za dobę hotelową."',
-    "Noclegi – ryczałt": f'="Ryczałt za nocleg bez rachunku: 150% diety ("&FIXED({STAWKA}*1.5,2)&" zł) za każdy nocleg (min. 6 h między 21:00 a 7:00)."',
+    "Noclegi – ryczałt": '="Liczone automatycznie w arkuszu „Ryczałty” (150% diety za nocleg bez rachunku, § 8 ust. 3)."',
     "Inne wydatki wg załączników": '="Np. parking, opłaty drogowe – wg rachunków."',
 }
 for i, l in enumerate(DRUK_POZYCJE):
@@ -209,7 +285,11 @@ for i, l in enumerate(DRUK_POZYCJE):
     KO[l] = r
     kal[f"B{r}"] = l
     kal[f"B{r}"].border = box
-    inp(kal[f"C{r}"], przyklad4.get(l), M2)
+    if l in RYCZ:
+        out(kal[f"C{r}"], M2)
+        F[f"Kalkulator!C{r}"] = f"=IF(N('Ryczałty'!{RYCZ[l]})=0,\"\",'Ryczałty'!{RYCZ[l]})"
+    else:
+        inp(kal[f"C{r}"], przyklad4.get(l), M2)
     if l in UWAGI:
         F[f"Kalkulator!D{r}"] = UWAGI[l]
         kal[f"D{r}"].font = f_note
@@ -241,7 +321,8 @@ F["Kalkulator!E1"] = (
     f'IF(SUMPRODUCT((C{E0+1}:C{E1}<>"")*(C{E0}:C{E1-1}=""))>0,"Nie zostawiaj pustego wiersza między miejscowościami",'
     f'IF({CHRONO}>0,"Przyjazd i wyjazd muszą być w kolejności (między wyjazdem a powrotem) – zobacz czerwone pola",'
     # posiłków jednego rodzaju nie może być więcej niż rozpoczętych dób podróży
-    f'IF(MAX({SN},{OB},{KO_})>{DOBY},"Więcej posiłków niż dni podróży – sprawdź śniadania, obiady i kolacje","OK"))))))))')
+    f'IF(MAX({SN},{OB},{KO_})>{DOBY},"Więcej posiłków niż dni podróży – sprawdź śniadania, obiady i kolacje",'
+    f'IF(SUM((IFERROR(--\'Ryczałty\'!E{RY0}:E{RY1},0)>IFERROR(--\'Ryczałty\'!D{RY0}:D{RY1},0))*1)>0,"Więcej noclegów bez rachunku niż nocy w miejscowości – arkusz Ryczałty","OK")))))))))')
 kontrola_e1_kolory(kal)
 
 dv(kal, '"nie,tak"', ZAMIESZK)
@@ -401,7 +482,7 @@ ins.column_dimensions["B"].width = 120
 txt = [
     ("Jak korzystać z kalkulatora diety krajowej", f_title),
     (f"Wersja {WERSJA} z {WERSJA_DATA}: dieta krajowa wg § 7 rozporządzenia, druk delegacji (polecenie wyjazdu + rachunek kosztów), "
-     "koszty przejazdów, noclegów i ryczałtów wpisywane kwotami, kontrola danych, ochrona arkuszy.", f_sub),
+     "koszty przejazdów i noclegów wpisywane kwotami, ryczałty za noclegi i komunikację miejscową liczone automatycznie, kontrola danych, ochrona arkuszy.", f_sub),
     ("", None),
     ("1. Arkusz „Kalkulator” – wypełniaj tylko żółte pola z niebieskim tekstem. Pozostałe komórki liczą się same.", None),
     ("2. Sekcja 1: wpisz wyjazd i powrót (data i godzina, np. 03.11.2026 06:00) – od wyjazdu do powrotu liczy się dieta.", None),
@@ -411,7 +492,9 @@ txt = [
     ("    Arkusze są chronione bez hasła – można wpisywać tylko w żółte pola. Żeby zmienić coś innego: Recenzja → Nie chroń arkusza.", None),
     ("5. Wydruk: arkusz „Raport” (Ctrl+P albo Plik → Eksportuj → PDF) mieści się na jednej stronie A4.", None),
     ("6. Druk delegacji: arkusz „Delegacja” (polecenie wyjazdu + rachunek kosztów podróży, 2 strony A4) wypełnia się sam z Kalkulatora.", None),
-    ("    Ryczałty, noclegi i inne wydatki wpisz kwotami w sekcji 4 Kalkulatora (obok podpowiedzi z limitami wg rozporządzenia).", None),
+    ("    Noclegi wg rachunków i inne wydatki wpisz kwotami w sekcji 4 Kalkulatora (obok podpowiedzi z limitami wg rozporządzenia).", None),
+    ("7. Ryczałty: arkusz „Ryczałty” liczy je sam i przenosi do sekcji 4. Wpisz liczbę noclegów bez rachunku w każdej miejscowości (150% diety, § 8 ust. 3)", None),
+    ("    i zaznacz, czy przysługuje ryczałt na komunikację miejscową (20% diety za każdą rozpoczętą dobę, § 9 – nie przy jeździe samochodem bez kosztów dojazdów).", None),
     ("", None),
     ("Zasady obliczeń (§ 7 rozporządzenia MPiPS z 29.01.2013, t.j. Dz.U. 2023 poz. 2190)", f_bold),
     (f"• Dieta: {DIETA_ZL} zł za dobę podróży, liczona od rozpoczęcia podróży (wyjazdu) do powrotu (przyjazdu) po wykonaniu zadania.", None),
@@ -430,11 +513,11 @@ for i, (t, fnt) in enumerate(txt, start=1):
     ins[f"B{i}"].font = fnt or f_norm
 
 odblokuj_scalenia(wb)
-wb._sheets = [kal, rap, dele, ins, par]
+wb._sheets = [kal, ryc, rap, dele, ins, par]
 wb.active = 0
 wb.save(OUT)
 json.dump(F, open(os.path.join(HERE, "formulas_krajowa.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=0)
-json.dump({"E0": E0, "RET": RET, "R0": R0, "RN": RN, "KO0": KO0, "KT": KT, "OG": druk["OG"],
+json.dump({"E0": E0, "RET": RET, "R0": R0, "RN": RN, "KO0": KO0, "KT": KT, "RYCZ": ["F5", f"E{RY0}:E{RY1}"], "OG": druk["OG"],
            **dict(PRAC=PRAC, STAN=STAN, CEL=CEL, NR=NR, DPOL=DPOL, MIEJ=MIEJ, SROD=SROD, WYJ=WYJ, POW=POW,
                   ZAMIESZK=ZAMIESZK, ZAL=ZAL, TERM=TERM, DOW=DOW),
            # pola wejściowe do przeniesienia danych (przenies_dane.ps1)

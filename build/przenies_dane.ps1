@@ -19,7 +19,13 @@ try {
     $s = $src.Worksheets.Item("Kalkulator"); $d = $dst.Worksheets.Item("Kalkulator")
     foreach ($a in $pola) {
         # przez Formula (tekst), bo przypisanie Value2 z innego skoroszytu potrafi rzucić błąd rzutowania
-        foreach ($c in $s.Range($a).Cells) { if (-not $c.HasFormula) { $d.Range($c.Address()).Formula = [string]$c.Formula } }
+        # zablokowane pola docelowe (np. ryczałty liczone od wersji 2.7) się pomija
+        foreach ($c in $s.Range($a).Cells) { if (-not $c.HasFormula -and -not $d.Range($c.Address()).Locked) { $d.Range($c.Address()).Formula = [string]$c.Formula } }
+    }
+    # pola wejściowe arkusza Ryczałty (od wersji 2.7 / krajowej 1.1; starsze pliki go nie mają)
+    if ($L.RYCZ -and ($src.Worksheets | Where-Object Name -eq "Ryczałty")) {
+        $rs = $src.Worksheets.Item("Ryczałty"); $rd = $dst.Worksheets.Item("Ryczałty")
+        foreach ($a in $L.RYCZ) { foreach ($c in $rs.Range($a).Cells) { if (-not $c.HasFormula -and -not $rd.Range($c.Address()).Locked) { $rd.Range($c.Address()).Formula = [string]$c.Formula } } }
     }
     if (-not $krajowa) {
         # kurs ręczny (arkusz Kursy NBP, kolumny F:H) – tylko wiersze z wpisanym kursem

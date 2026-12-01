@@ -2,6 +2,24 @@
 
 Numer wersji jest widoczny w nagłówku arkusza Kalkulator i w arkuszu Instrukcja. Pliki poszczególnych wersji są w [Wydaniach (Releases)](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases).
 
+## 2.7 (01.12.2026)
+
+**Poprawiono**
+- Kilka miejscowości (noclegów) w jednym kraju wpisanych jako kolejne etapy z tym samym krajem było liczonych jak osobne pobyty – każda niepełna doba zaokrąglana osobno, więc dieta wychodziła za wysoka. Teraz kolejne etapy z tym samym krajem łączą się w jeden pobyt: dieta liczona od pierwszego wjazdu do wyjazdu z kraju, posiłki sumowane (także w kontroli „więcej posiłków niż dni”). Raport pokazuje taki kraj w jednym wierszu.
+
+**Dodano**
+- **Automatyczne ryczałty** – nowy arkusz „Ryczałty” w obu kalkulatorach; wynik trafia do pozycji „Ryczałty za dojazdy” i „Noclegi – ryczałt” (sekcja 5 / 4 Kalkulatora i druk Delegacji):
+  - zagraniczny (§ 16 ust. 2, § 17): nocleg bez rachunku 25% limitu noclegu kraju, dojazd z i do dworca / lotniska 1 dieta (w jedną stronę 50%) w każdej miejscowości z noclegiem, komunikacja miejscowa 10% diety za rozpoczętą dobę pobytu w kraju; przy podróży samochodem ryczałty za dojazdy nie przysługują (ustawienie domyślne „tak”); kwoty w walucie kraju przeliczane po kursie NBP;
+  - krajowy (wersja 1.1; § 8 ust. 3, § 9): nocleg bez rachunku 150% diety, komunikacja miejscowa 20% diety za rozpoczętą dobę podróży (domyślnie wyłączona);
+  - liczba nocy w miejscowości z dat przyjazdu i wyjazdu; kontrola „więcej noclegów bez rachunku niż nocy”.
+- Limit noclegu w arkuszu „Kraje”, procenty ryczałtów w arkuszu „Parametry”.
+- 10 testów regresji (dwie i trzy miejscowości w Niemczech, posiłki w grupie etapów, ryczałty w obu kalkulatorach).
+- Druk Delegacji (kalkulator zagraniczny): pod „Niniejszy rachunek przedkładam” wpisuje się data przedłożenia rachunku z Kalkulatora (K7).
+
+**Zmieniono**
+- Pole „Data kursu NBP” (K7) nazywa się „Data przedłożenia rachunku”, a opcja trybu kursu „dzień przed datą kursu” – „ostatni dzień roboczy przed datą przedłożenia”. Sposób wyboru kursu bez zmian; komunikaty kontroli danych i Instrukcja odnoszą się do daty przedłożenia rachunku.
+- Pozycje „Ryczałty za dojazdy” i „Noclegi – ryczałt” w Kalkulatorze są liczone (nie wpisuje się ich ręcznie). `przenies_dane.ps1` przenosi też pola arkusza „Ryczałty” i pomija pola, które w nowej wersji są liczone.
+
 ## 2.6 (29.11.2026)
 
 **Dodano**

@@ -6,7 +6,7 @@
 Kalkulator diety z tytułu zagranicznej podróży służbowej. Działa w Excelu i automatycznie wypełnia druk delegacji („Polecenie wyjazdu służbowego” + „Rachunek kosztów podróży”). Powstał dla serwisantów wyjeżdżających za granicę.
 
 - **Bez makr.** Wszystko liczą formuły, plik `.xlsx` można otworzyć bez włączania VBA.
-- **Kursy NBP pobierane automatycznie** z `api.nbp.pl`: średni kurs z tabeli A z dnia poprzedzającego datę kursu albo z tego dnia. Przy dniu wolnym brany jest ostatni wcześniejszy kurs.
+- **Kursy NBP pobierane automatycznie** z `api.nbp.pl`: średni kurs z tabeli A z ostatniego dnia roboczego przed datą przedłożenia rachunku albo z tego dnia. Przy dniu wolnym brany jest ostatni wcześniejszy kurs.
 - **Waluta i stawka diety wynikają z kraju.** Dane obejmują 120 państw z załącznika do rozporządzenia.
 - **Do 5 krajów w jednej podróży**, dla każdego dieta liczona osobno, z potrąceniami za zapewnione posiłki.
 - **Druk delegacji i raport** gotowe do wydruku na A4.
@@ -47,9 +47,10 @@ Najnowsza wersja, bez instalacji. Starsze wersje i opis zmian: [Wydania](https:/
 
 1. Otwórz plik. Plik pobrany z internetu otwiera się w **Widoku chronionym**. Kliknij **Włącz edytowanie**, a jeśli Excel zapyta, także **Włącz zawartość**. Bez tego kursy NBP się nie pobiorą.
 2. W arkuszu **Kalkulator** wypełnij żółte pola (pomarańczowa ramka = pole wymagane):
-   - **sekcja 1** – pracownik, cel, nr i data polecenia, wyjazd i powrót do miejscowości, data kursu NBP;
+   - **sekcja 1** – pracownik, cel, nr i data polecenia, wyjazd i powrót do miejscowości, data przedłożenia rachunku (od niej zależy kurs NBP);
    - **sekcja 2** – kolejne kraje z chwilą przekroczenia granicy (samolot: start z ostatniego lotniska w kraju), liczbą zapewnionych posiłków, miejscowością i kosztami przejazdu. W wierszu **Powrót** wpisz przekroczenie granicy PL w drodze powrotnej (samolot: lądowanie);
-   - **sekcja 5** – ryczałty, noclegi i inne wydatki (kwoty w walutach obcych przeliczają się po kursie NBP).
+   - **sekcja 5** – noclegi wg rachunków i inne wydatki (kwoty w walutach obcych przeliczają się po kursie NBP);
+   - arkusz **Ryczałty** – czy podróż była samochodem, noclegi bez rachunku i dojazdy z/do dworca lub lotniska w każdej miejscowości. Ryczałty liczą się same i trafiają do sekcji 5.
 3. **Kontrola danych** u góry arkusza pokazuje `OK` albo opis błędu, a pole z błędem podświetla się na czerwono. Kafelki pokazują dietę do wypłaty, wydatki i kwotę ogółem do rozliczenia.
 4. Drukuj arkusz **Raport** (1 strona) albo **Delegacja** (2 strony): `Ctrl+P` albo *Plik → Eksportuj → PDF*.
 
@@ -60,7 +61,7 @@ Więcej wskazówek jest w arkuszu **Instrukcja** w pliku.
 **Kontrola pokazuje „Brak kursu NBP” albo kursy są puste**
 1. Sprawdź, czy kliknięto **Włącz edytowanie** (żółty pasek Widoku chronionego) i **Włącz zawartość**, jeśli Excel o to pytał.
 2. Naciśnij `Ctrl+Alt+F9` – wymusza ponowne przeliczenie i pobranie kursów. Jeśli przeliczałeś/aś plik wiele razy pod rząd, NBP mógł na chwilę zablokować zapytania – odczekaj minutę i spróbuj ponownie.
-3. Sprawdź **datę kursu**. Kurs z przyszłej daty jeszcze nie istnieje – NBP publikuje kursy w dni robocze, około południa.
+3. Sprawdź **datę przedłożenia rachunku** (K7). Kurs z przyszłej daty jeszcze nie istnieje – NBP publikuje kursy w dni robocze, około południa.
 4. Otwórz w przeglądarce <https://api.nbp.pl/api/exchangerates/tables/a/>. Jeśli strona się nie otwiera, a internet działa, sieć firmowa (proxy, zapora) blokuje NBP. Poproś dział IT o dostęp do `api.nbp.pl` albo **wpisz kurs ręcznie** (niżej).
 
 **Kurs ręczny – gdy kursy nie pobierają się wcale**
@@ -87,14 +88,25 @@ Jako wjazd do kraju wpisz godzinę **startu** samolotu z ostatniego lotniska w P
 **Byłem w kilku krajach**
 Każdy kraj to osobny etap (wiersz w sekcji 2), wpisany w kolejności podróży. Etap trwa od wjazdu do danego kraju do wjazdu do następnego, a ostatni – do powrotu przez granicę PL. Nie zostawiaj pustych wierszy między krajami.
 
+**Nocowałem w kilku miejscowościach w jednym kraju**
+Każdą miejscowość możesz wpisać jako osobny etap z **tym samym krajem** (np. Niemcy – Monachium, Niemcy – Kolonia, Niemcy – Berlin). W kolumnie „Wjazd” kolejnego etapu wpisz chwilę wyjazdu do tej miejscowości. Kolejne etapy z tym samym krajem łączą się w jeden pobyt: dieta jest liczona raz, od pierwszego wjazdu do wyjazdu z kraju, a posiłki są sumowane. Etapy-kontynuacje mają w wyliczeniu dopisek „↑ w etapie 1”, a Raport pokazuje kraj w jednym wierszu. Jeśli pomiędzy pobytami był inny kraj (np. Niemcy → Austria → Niemcy), to są osobne pobyty.
+
 **Co wpisać w posiłkach?**
 Liczbę śniadań, obiadów i kolacji **zapewnionych** w danym kraju (np. śniadania w cenie hotelu, obiady u klienta). Każdy posiłek pomniejsza dietę o 15% (śniadanie) albo 30% (obiad, kolacja) stawki dziennej.
 
 **Jak usunąć przykładowe dane?**
 Najprościej pobierz [pusty szablon](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases/latest/download/Kalkulator_delegacji_zagranicznej_pusty.xlsx). W pliku z przykładem kliknij żółte pole i naciśnij `Delete` (kilka pól naraz zaznaczysz z `Ctrl`). Jeśli zaznaczenie obejmie też zablokowaną komórkę, Excel odmówi – wtedy zaznacz same żółte pola. Formuł nie skasujesz, bo są chronione.
 
-**Kalkulator nie liczy kilometrówki ani ryczałtów**
-Tak, to celowe. Liczona jest tylko dieta (zagraniczna, a w osobnym pliku – [krajowa](#delegacja-krajowa)). Pozostałe koszty wpisuje się gotowymi kwotami – trafiają na druk delegacji i do kwoty ogółem.
+**Jak liczą się ryczałty?**
+W arkuszu **Ryczałty** (§ 16–17 rozporządzenia):
+- **nocleg bez rachunku** – 25% limitu noclegu danego kraju za każdy nocleg (nie za nocleg w pociągu/samolocie ani gdy nocleg był zapewniony);
+- **dojazd z i do dworca / lotniska** – jedna dieta danego kraju w każdej miejscowości, w której był nocleg; tylko w jedną stronę – 50% diety;
+- **komunikacja miejscowa** – 10% diety za każdą rozpoczętą dobę pobytu w kraju.
+
+Ryczałty za dojazdy nie przysługują przy podróży samochodem, motocyklem lub motorowerem (ustawienie „tak” jest domyślne), przy zapewnionych bezpłatnych dojazdach albo gdy pracownik nie ponosi kosztów. Kwoty w walucie przeliczają się po tym samym kursie NBP co dieta.
+
+**Kalkulator nie liczy kilometrówki**
+Tak, to celowe. Przejazdy, noclegi wg rachunków i inne wydatki wpisuje się gotowymi kwotami – trafiają na druk delegacji i do kwoty ogółem.
 
 ## Zasady obliczeń
 
@@ -105,11 +117,11 @@ Rozporządzenie MPiPS z 29.01.2013 w sprawie należności przysługujących prac
 | §12 – czas | Od przekroczenia granicy w drodze za granicę do przekroczenia jej w drodze powrotnej (samolot: start – lądowanie). Etap kończy się wjazdem do kolejnego kraju. |
 | §13 – dieta | Za każdą pełną dobę 100%; niepełna doba: do 8 h – 1/3, ponad 8 do 12 h – 1/2, ponad 12 h – 100%. Liczona osobno dla każdego kraju. |
 | §14 – posiłki | Śniadanie −15%, obiad −30%, kolacja −30% diety dziennej. Dieta nie spada poniżej zera. |
-| §20 – kurs | Średni kurs NBP (tabela A) z dnia poprzedzającego datę kursu albo z dnia daty kursu (do wyboru). Przy dniu wolnym – ostatni wcześniejszy kurs. |
+| §20 – kurs | Średni kurs NBP (tabela A) z ostatniego dnia roboczego przed datą przedłożenia rachunku albo z dnia tej daty (do wyboru). Przy dniu wolnym – ostatni wcześniejszy kurs. |
 
 ### Przykład krok po kroku
 
-Dane z pliku z przykładem: wyjazd samochodem do Monachium i Linzu, 2 śniadania w hotelu w każdym kraju, data kursu 10.09.2026, kurs z dnia poprzedniego.
+Dane z pliku z przykładem: wyjazd samochodem do Monachium i Linzu, 2 śniadania w hotelu w każdym kraju, data przedłożenia rachunku 10.09.2026, kurs z ostatniego dnia roboczego przed nią.
 
 | | Niemcy | Austria |
 |---|---|---|
@@ -138,7 +150,8 @@ Plik `Kalkulator_delegacji_krajowej.xlsx` liczy dietę za podróż służbową n
 
 1. **Sekcja 1** – dane polecenia wyjazdu oraz **wyjazd i powrót** (data i godzina). Od wyjazdu do powrotu liczy się dieta. Pole „Do miejscowości zamieszkania?” ustaw na „tak”, jeśli delegacja jest do miejscowości, w której pracownik mieszka – wtedy dieta nie przysługuje.
 2. **Sekcja 2** – miejscowości docelowe z godzinami przyjazdu i wyjazdu (do druku), zapewnione posiłki i koszty przejazdów (wiersz „Powrót” = przejazd powrotny).
-3. **Sekcja 4** – ryczałty, noclegi i inne wydatki kwotami. Obok są podpowiedzi z limitami wg rozporządzenia (ryczałt za nocleg 150% diety, limit hotelu 20 × dieta, ryczałt na dojazdy 20% diety za dobę).
+3. **Sekcja 4** – noclegi wg rachunków i inne wydatki kwotami (obok podpowiedź limitu hotelu: 20 × dieta).
+4. Arkusz **Ryczałty** – liczba noclegów bez rachunku w każdej miejscowości (**150% diety** = 67,50 zł za nocleg, gdy trwał co najmniej 6 h między 21:00 a 7:00, § 8) i ryczałt na komunikację miejscową (**20% diety** = 9 zł za każdą rozpoczętą dobę podróży, § 9 – domyślnie „nie”, bo nie przysługuje, gdy nie ponosisz kosztów dojazdów, np. jeździsz samochodem). Wynik trafia do sekcji 4.
 
 Zasady (§ 7 rozporządzenia MPiPS z 29.01.2013, t.j. Dz.U. 2023 poz. 2190):
 
