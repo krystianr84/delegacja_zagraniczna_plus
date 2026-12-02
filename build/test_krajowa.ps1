@@ -7,9 +7,9 @@ $File = [IO.Path]::GetFullPath($File)
 $L = Get-Content (Join-Path $PSScriptRoot "layout_krajowa.json") -Raw -Encoding utf8 | ConvertFrom-Json
 $W = $L.WYJ; $P = $L.POW; $E0 = $L.E0
 $S = "F$E0"; $O = "G$E0"; $K = "H$E0"   # śniadania, obiady, kolacje (etap 1)
-# podróż jednodniowa od 06:00 bez godzin przyjazdu/wyjazdu i bez posiłków; czas ustawia $P
-$dzien = "D$E0=;E$E0=;$S=0;$W=2026-11-03 06:00"
 $noc = "C$($L.KO0 + 2)"
+# podróż jednodniowa od 06:00 bez godzin przyjazdu/wyjazdu, bez posiłków i bez rachunku za nocleg; czas ustawia $P
+$dzien = "D$E0=;E$E0=;$S=0;$noc=;$W=2026-11-03 06:00"
 $przypadki = @(
     @{ N = "przykład z build_krajowa.py (Gdańsk, 61,5 h, 2 śniadania)"; Set = ""; E1 = "OK"; Dieta = "112,50"; Wyplata = "112,50 zł"; Ogolem = "592,50"; Slownie = "pięćset dziewięćdziesiąt dwa złote i 50/100" },
     @{ N = "7 h 59 min → brak diety"; Set = "$dzien;$P=2026-11-03 13:59"; E1 = "OK"; Dieta = "-" },
@@ -34,6 +34,10 @@ $przypadki = @(
     @{ N = "ryczałt za nocleg 150% diety"; Set = "Ryczałty!E10=1"; E1 = "OK"; Ogolem = "660,00" },
     @{ N = "ryczałty: nocleg + komunikacja miejscowa 3 doby × 20%"; Set = "Ryczałty!F5=tak;Ryczałty!E10=1"; E1 = "OK"; Dieta = "112,50"; Wyplata = "207,00 zł"; Ogolem = "687,00" },
     @{ N = "ryczałty: więcej noclegów bez rachunku niż nocy"; Set = "Ryczałty!E10=3"; E1 = "Więcej noclegów bez rachunku" },
+    @{ N = "noclegi wg rachunków ponad limit → 2 noce × 900 zł"; Set = "$noc=2000"; E1 = "OK"; Ogolem = "1 912,50" },
+    @{ N = "noclegi ponad limit za zgodą pracodawcy"; Set = "$noc=2000;Ryczałty!F6=tak"; E1 = "OK"; Ogolem = "2 112,50" },
+    @{ N = "limit przy nocy bez rachunku: 1 × 900 zł + ryczałt 67,50"; Set = "$noc=2000;Ryczałty!E10=1"; E1 = "OK"; Ogolem = "1 080,00" },
+    @{ N = "noclegi wg rachunków, a wszystkie noce bez rachunku"; Set = "Ryczałty!E10=2"; E1 = "Noclegi wg rachunków, a brak nocy" },
     @{ N = "słownie: pusty druk → puste pole"; Set = "$W=;$P=;C$E0=;D$E0=;E$E0=;$S=;$noc="; E1 = "Uzupełnij wyjazd"; Slownie = "" }
 )
 $x = New-Object -ComObject Excel.Application

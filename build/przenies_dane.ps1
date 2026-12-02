@@ -14,7 +14,7 @@ try {
     if ($krajowa) { $pola = $L.POLA } else {
         $E1 = $L.RET - 1
         $pola = @($L.PRAC, $L.STAN, $L.CEL, $L.NR, $L.DPOL, $L.MIEJ, $L.SROD, $L.WYJ, $L.POW, $L.DKURS, $L.TRYB, $L.ZAL, $L.TERM, $L.DOW,
-                  "C$($L.E0):M$E1", "D$($L.RET)", "K$($L.RET):M$($L.RET)", "C$($L.KO0):D$($L.KT - 1)")
+                  "C$($L.E0):O$E1", "D$($L.RET)", "K$($L.RET):M$($L.RET)", "C$($L.KO0):D$($L.KT - 1)")
     }
     $s = $src.Worksheets.Item("Kalkulator"); $d = $dst.Worksheets.Item("Kalkulator")
     foreach ($a in $pola) {

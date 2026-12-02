@@ -2,6 +2,20 @@
 
 Numer wersji jest widoczny w nagłówku arkusza Kalkulator i w arkuszu Instrukcja. Pliki poszczególnych wersji są w [Wydaniach (Releases)](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases).
 
+## 2.8 (02.12.2026)
+
+**Dodano**
+- **Pobyt w szpitalu** (kalkulator zagraniczny, § 15): nowa kolumna „Doby w szpitalu” w sekcji 2 – za każdą dobę pobytu w szpitalu lub innym zakładzie leczniczym przysługuje 25% diety (procent w arkuszu „Parametry”). Potrącenie widać w sekcji 3 i w Raporcie w kolumnie „Potrącenie (posiłki, szpital)”. Kontrola „więcej dób w szpitalu niż dni pobytu w kraju”.
+- **Limit noclegów wg rachunków** w obu kalkulatorach:
+  - zagraniczny (§ 16 ust. 1 i 3): zwrot najwyżej do limitu = noce z rachunkiem (noce w miejscowości − noclegi bez rachunku) × limit noclegu kraju, przeliczony po kursie NBP (arkusz „Ryczałty”, kolumny R–S);
+  - krajowy (wersja 1.2; § 8 ust. 1–2): limit 20 × dieta (900 zł) za każdą noc z rachunkiem (arkusz „Ryczałty”, kolumna G i sekcja 4);
+  - gdy rachunki są wyższe, do ogółem i druku Delegacji trafia limit, a obok kwoty pojawia się informacja; nowe ustawienie „Zgoda pracodawcy na zwrot noclegów wg rachunków ponad limit?” (zagraniczny – Ryczałty I7, krajowy – F6) przywraca pełną kwotę;
+  - kontrola „noclegi wg rachunków, a brak nocy z rachunkiem”.
+- 10 testów regresji (szpital, limit noclegów, zgoda pracodawcy).
+
+**Zmieniono**
+- Arkusz „Ryczałty” kalkulatora krajowego mieści się na szerokość strony przy wydruku.
+
 ## 2.7 (01.12.2026)
 
 **Poprawiono**
