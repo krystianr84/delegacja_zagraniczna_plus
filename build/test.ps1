@@ -5,14 +5,16 @@
 $OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $File = [IO.Path]::GetFullPath($File)
 $L = Get-Content (Join-Path $PSScriptRoot "layout.json") -Raw -Encoding utf8 | ConvertFrom-Json
-$kontrolny = "C15=Węgry;D15=2026-09-28 12:00;E15=0;C16=;D16=;E16=;D20=2026-10-02 16:00;K7=2026-10-08;K8=w dniu daty kursu"
+$RET = "D$($L.RET)"   # powrót przez granicę
+$kontrolny = "C15=Węgry;D15=2026-09-28 12:00;E15=0;C16=;D16=;E16=;$RET=2026-10-02 16:00;K7=2026-10-08;K8=w dniu daty kursu"
 # kwota słownie na druku Delegacji: ogółem = dieta z przykładu (930,46) + inne wydatki, noclegi wyzerowane
-$noc = "C$($L.KO0 + 2)"; $inne = "C$($L.KO0 + 4)"
-$bezKraju = "C15=;D15=;E15=;C16=;D16=;E16=;$noc="
+# noclegi wg rachunków: tabela od NO0 (przykład: 2 rachunki 220 + 160 EUR), inne wydatki: tabela od IN0
+$noc = "C$($L.NO0)"; $bezNoc = "C$($L.NO0)=;C$($L.NO0 + 1)="; $inne = "C$($L.IN0)"
+$bezKraju = "C15=;D15=;E15=;C16=;D16=;E16=;$bezNoc"
 $przypadki = @(
     @{ N = "przykład z build.py (Niemcy + Austria)"; Set = ""; E1 = "OK"; Dieta = "930,46"; Wyplata = "930,46 zł"; Ogolem = "2 570,96"; Slownie = "dwa tysiące pięćset siedemdziesiąt złotych i 96/100" },
     @{ N = "przypadek kontrolny (Węgry)"; Set = $kontrolny; E1 = "OK"; Dieta = "834,92" },
-    @{ N = "krótki wyjazd 7,5 h → 1/3 diety"; Set = "C16=;D16=;E16=;E15=1;D20=2026-09-14 18:00"; E1 = "OK"; Dieta = "38,77" },
+    @{ N = "krótki wyjazd 7,5 h → 1/3 diety"; Set = "C16=;D16=;E16=;E15=1;$RET=2026-09-14 18:00"; E1 = "OK"; Dieta = "38,77" },
     @{ N = "dwie miejscowości w Niemczech = jeden pobyt (jak przykład)"; Set = "E15=1;C16=Niemcy;D16=2026-09-15 18:00;E16=1;F16=0;G16=0;C17=Austria;D17=2026-09-16 14:00;E17=2;F17=0;G17=0"; E1 = "OK"; Dieta = "930,46" },
     @{ N = "trzy miejscowości w Niemczech = jeden pobyt"; Set = "C16=Niemcy;D16=2026-09-15 08:00;E16=0;F16=0;G16=0;C17=Niemcy;D17=2026-09-15 20:00;E17=0;F17=0;G17=0;C18=Austria;D18=2026-09-16 14:00;E18=2;F18=0;G18=0"; E1 = "OK"; Dieta = "930,46" },
     @{ N = "posiłki ponad doby grupy etapów z tym samym krajem"; Set = "E15=2;C16=Niemcy;D16=2026-09-15 18:00;E16=2;F16=0;G16=0;C17=Austria;D17=2026-09-16 14:00;E17=2;F17=0;G17=0"; E1 = "Więcej posiłków niż dni" },
@@ -23,19 +25,27 @@ $przypadki = @(
     @{ N = "szpital 2 doby (Węgry): 4,33 diety − 2 × 75%"; Set = "$kontrolny;O15=2"; E1 = "OK"; Dieta = "545,92" },
     @{ N = "szpital przez cały pobyt → 25% diety"; Set = "$kontrolny;O15=5"; E1 = "OK"; Dieta = "208,74" },
     @{ N = "szpital: więcej dób niż pobytu"; Set = "$kontrolny;O15=6"; E1 = "Więcej dób w szpitalu" },
-    @{ N = "noclegi wg rachunków ponad limit → limit 2×170 + 2×150 = 640 EUR"; Set = "$noc=2000"; E1 = "OK"; Ogolem = "3 693,40" },
-    @{ N = "noclegi ponad limit za zgodą pracodawcy"; Set = "$noc=2000;Ryczałty!I7=tak"; E1 = "OK"; Ogolem = "9 564,66" },
+    @{ N = "noclegi wg rachunków ponad limit → limit 2×170 + 2×150 = 640 EUR"; Set = "$noc=2000;C$($L.NO0 + 1)="; E1 = "OK"; Ogolem = "3 693,40" },
+    @{ N = "noclegi ponad limit za zgodą pracodawcy"; Set = "$noc=2000;C$($L.NO0 + 1)=;Ryczałty!I7=tak"; E1 = "OK"; Ogolem = "9 564,66" },
     @{ N = "noclegi wg rachunków, a wszystkie noce bez rachunku"; Set = "Ryczałty!I10=2;Ryczałty!I11=2"; E1 = "Noclegi wg rachunków, a brak nocy" },
+    @{ N = "zmiana czasu (jesień): 25.10 0:00–7:30 = 8,5 h"; Set = "C15=Węgry;D15=2026-10-25 00:00;E15=0;C16=;D16=;E16=;$RET=2026-10-25 07:30;K7=2026-10-26;K8=w dniu daty kursu;$bezNoc"; E1 = "OK"; Czas = "8,50" },
+    @{ N = "zmiana czasu (wiosna): 29.03 0:00–8:30 = 7,5 h"; Set = "C15=Węgry;D15=2026-03-29 00:00;E15=0;C16=;D16=;E16=;$RET=2026-03-29 08:30;K7=2026-03-30;K8=w dniu daty kursu;$bezNoc"; E1 = "OK"; Czas = "7,50" },
+    @{ N = "§14 ust. 4: należność 50 EUR w Niemczech"; Set = "V15=50"; E1 = "OK"; Dieta = "714,61" },
+    @{ N = "§14 ust. 4: należność wyższa od diety → 0 w Niemczech"; Set = "V15=200"; E1 = "OK"; Dieta = "500,35" },
+    @{ N = "8 etapów w tym samym kraju = jeden pobyt (Węgry)"; Set = "$kontrolny;C16=Węgry;D16=2026-09-28 15:00;E16=0;C17=Węgry;D17=2026-09-28 18:00;E17=0;C18=Węgry;D18=2026-09-29 12:00;E18=0;C19=Węgry;D19=2026-09-29 15:00;E19=0;C20=Węgry;D20=2026-09-29 18:00;E20=0;C21=Węgry;D21=2026-09-30 12:00;E21=0"; E1 = "OK"; Dieta = "834,92" },
+    @{ N = "8. etap: 7 × Węgry + Austria"; Set = "$kontrolny;C16=Węgry;D16=2026-09-28 15:00;E16=0;C17=Węgry;D17=2026-09-28 18:00;E17=0;C18=Węgry;D18=2026-09-29 12:00;E18=0;C19=Węgry;D19=2026-09-29 15:00;E19=0;C20=Węgry;D20=2026-09-29 18:00;E20=0;C21=Węgry;D21=2026-09-30 12:00;E21=0;C22=Austria;D22=2026-10-01 16:00"; E1 = "OK"; Dieta = "891,85" },
+    @{ N = "noclegi: trzeci rachunek w PLN"; Set = "C$($L.NO0 + 2)=100;D$($L.NO0 + 2)=PLN"; E1 = "OK"; Ogolem = "2 670,96" },
+    @{ N = "inne wydatki: 10 PLN + 5 EUR"; Set = "$inne=10;C$($L.IN0 + 1)=5;D$($L.IN0 + 1)=EUR"; E1 = "OK"; Ogolem = "2 602,55" },
     @{ N = "pusty etap między krajami"; Set = "C16=;D16=;E16=;C17=Austria;D17=2026-09-16 14:00"; E1 = "Nie zostawiaj pustego etapu" },
     @{ N = "tekst zamiast daty"; Set = "D15=abc"; E1 = "Niepoprawna data" },
     @{ N = "więcej posiłków niż dób"; Set = "E15=9"; E1 = "Więcej posiłków niż dni" },
-    @{ N = "powrót przed wjazdem"; Set = "D20=2026-09-15 10:00"; E1 = "Powrót przez granicę musi być po" },
+    @{ N = "powrót przed wjazdem"; Set = "$RET=2026-09-15 10:00"; E1 = "Powrót przez granicę musi być po" },
     @{ N = "brak kursu (data z przyszłości)"; Set = "K7=2099-12-31"; E1 = "Brak kursu NBP" },
     @{ N = "kurs ręczny zamiast NBP (Węgry, 4,4)"; Set = "$kontrolny;K7=2099-12-31;Kursy NBP!F8=4.4;Kursy NBP!G8=2026-10-08;Kursy NBP!H8=196/A/NBP/2026"; E1 = "OK"; Dieta = "838,95" },
-    @{ N = "słownie: 932 → złote"; Set = "$noc=;$inne=1.54"; E1 = "OK"; Slownie = "dziewięćset trzydzieści dwa złote i 00/100" },
-    @{ N = "słownie: 935 → złotych"; Set = "$noc=;$inne=4.54"; E1 = "OK"; Slownie = "dziewięćset trzydzieści pięć złotych i 00/100" },
-    @{ N = "słownie: 1012 → złotych (12–14)"; Set = "$noc=;$inne=81.54"; E1 = "OK"; Slownie = "jeden tysiąc dwanaście złotych i 00/100" },
-    @{ N = "słownie: 1022 → złote"; Set = "$noc=;$inne=91.54"; E1 = "OK"; Slownie = "jeden tysiąc dwadzieścia dwa złote i 00/100" },
+    @{ N = "słownie: 932 → złote"; Set = "$bezNoc;$inne=1.54"; E1 = "OK"; Slownie = "dziewięćset trzydzieści dwa złote i 00/100" },
+    @{ N = "słownie: 935 → złotych"; Set = "$bezNoc;$inne=4.54"; E1 = "OK"; Slownie = "dziewięćset trzydzieści pięć złotych i 00/100" },
+    @{ N = "słownie: 1012 → złotych (12–14)"; Set = "$bezNoc;$inne=81.54"; E1 = "OK"; Slownie = "jeden tysiąc dwanaście złotych i 00/100" },
+    @{ N = "słownie: 1022 → złote"; Set = "$bezNoc;$inne=91.54"; E1 = "OK"; Slownie = "jeden tysiąc dwadzieścia dwa złote i 00/100" },
     @{ N = "słownie: 1 → złoty"; Set = "$bezKraju;$inne=1"; E1 = "Wybierz kraj"; Slownie = "jeden złoty i 00/100" },
     @{ N = "słownie: pusty druk → puste pole"; Set = $bezKraju; E1 = "Wybierz kraj"; Slownie = "" },
     @{ N = "kurs ręczny bez nr tabeli"; Set = "Kursy NBP!F8=4.4;Kursy NBP!G8=2026-10-08"; E1 = "Kurs ręczny: uzupełnij" }
@@ -63,6 +73,7 @@ try {
             $e1 = $k.Range("E1").Text
             if (-not $e1.StartsWith($p.E1)) { $wynik += "kontrola: '$e1', oczekiwano '$($p.E1)...'" }
             if ($p.Dieta -and $k.Range("M$($L.RS)").Text -ne $p.Dieta) { $wynik += "dieta: $($k.Range("M$($L.RS)").Text), oczekiwano $($p.Dieta)" }
+            if ($p.Czas -and $k.Range("H$($L.R0)").Text -ne $p.Czas) { $wynik += "czas: $($k.Range("H$($L.R0)").Text), oczekiwano $($p.Czas)" }
             if ($p.Wyplata -and $k.Range("I2").Text -ne $p.Wyplata) { $wynik += "do wypłaty: $($k.Range("I2").Text), oczekiwano $($p.Wyplata)" }
             if ($p.Ogolem) {
                 $og = $k.Range("F$($L.KT)").Text

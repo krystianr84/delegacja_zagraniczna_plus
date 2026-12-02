@@ -8,7 +8,7 @@ Kalkulator diety z tytułu zagranicznej podróży służbowej. Działa w Excelu 
 - **Bez makr.** Wszystko liczą formuły, plik `.xlsx` można otworzyć bez włączania VBA.
 - **Kursy NBP pobierane automatycznie** z `api.nbp.pl`: średni kurs z tabeli A z ostatniego dnia roboczego przed datą przedłożenia rachunku albo z tego dnia. Przy dniu wolnym brany jest ostatni wcześniejszy kurs.
 - **Waluta i stawka diety wynikają z kraju.** Dane obejmują 120 państw z załącznika do rozporządzenia.
-- **Do 5 krajów w jednej podróży**, dla każdego dieta liczona osobno, z potrąceniami za zapewnione posiłki.
+- **Do 8 etapów (krajów lub miejscowości) w jednej podróży**, dla każdego kraju dieta liczona osobno, z potrąceniami za zapewnione posiłki.
 - **Druk delegacji i raport** gotowe do wydruku na A4.
 - **Osobny kalkulator delegacji krajowej** – dieta 45 zł wg § 7 rozporządzenia, ten sam druk delegacji, bez internetu (zobacz [Delegacja krajowa](#delegacja-krajowa)).
 
@@ -49,7 +49,7 @@ Najnowsza wersja, bez instalacji. Starsze wersje i opis zmian: [Wydania](https:/
 2. W arkuszu **Kalkulator** wypełnij żółte pola (pomarańczowa ramka = pole wymagane):
    - **sekcja 1** – pracownik, cel, nr i data polecenia, wyjazd i powrót do miejscowości, data przedłożenia rachunku (od niej zależy kurs NBP);
    - **sekcja 2** – kolejne kraje z chwilą przekroczenia granicy (samolot: start z ostatniego lotniska w kraju), liczbą zapewnionych posiłków, miejscowością, kosztami przejazdu i ewentualnymi dobami w szpitalu. W wierszu **Powrót** wpisz przekroczenie granicy PL w drodze powrotnej (samolot: lądowanie);
-   - **sekcja 5** – noclegi wg rachunków i inne wydatki (kwoty w walutach obcych przeliczają się po kursie NBP). Noclegi wg rachunków są zwracane najwyżej do limitu noclegu kraju – chyba że w arkuszu **Ryczałty** zaznaczysz zgodę pracodawcy na wyższy koszt;
+   - **sekcja 5** – tabele noclegów wg rachunków i innych wydatków: każdy rachunek w osobnym wierszu (opis, kwota, waluta – kwoty w walutach obcych przeliczają się po kursie NBP); sumy trafiają do podsumowania i na druk delegacji. Noclegi wg rachunków są zwracane najwyżej do limitu noclegu kraju – chyba że w arkuszu **Ryczałty** zaznaczysz zgodę pracodawcy na wyższy koszt;
    - arkusz **Ryczałty** – czy podróż była samochodem, noclegi bez rachunku i dojazdy z/do dworca lub lotniska w każdej miejscowości. Ryczałty liczą się same i trafiają do sekcji 5.
 3. **Kontrola danych** u góry arkusza pokazuje `OK` albo opis błędu, a pole z błędem podświetla się na czerwono. Kafelki pokazują kwotę do wypłaty (dieta i ryczałty – wydatki bez rachunków), wydatki wg rachunków (z zaliczki na wydatki) i kwotę ogółem do rozliczenia.
 4. Drukuj arkusz **Raport** (1 strona) albo **Delegacja** (2 strony): `Ctrl+P` albo *Plik → Eksportuj → PDF*.
@@ -108,11 +108,17 @@ Ryczałty za dojazdy nie przysługują przy podróży samochodem, motocyklem lub
 **Rachunek za hotel jest wyższy niż limit – co się dzieje?**
 Do zwrotu trafia limit: liczba nocy z rachunkiem × limit noclegu kraju (arkusz **Kraje**), przeliczony po kursie NBP (§ 16 ust. 1). Obok kwoty w sekcji 5 pojawia się informacja. Jeśli pracodawca zgodził się na wyższy koszt (§ 16 ust. 3), w arkuszu **Ryczałty** ustaw „Zgoda pracodawcy na zwrot noclegów wg rachunków ponad limit?” na „tak” – wtedy zwracana jest cała kwota z rachunków.
 
+**Klient zapłacił mi za wyżywienie (dostałem pieniądze na jedzenie)**
+W sekcji 2 wpisz otrzymaną kwotę w kolumnie **Należność na wyżywienie** przy danym kraju, w walucie diety tego kraju. Dieta za pobyt w kraju jest o tę kwotę mniejsza, a gdy kwota jest równa diecie lub wyższa – dieta nie przysługuje (§ 14 ust. 4).
+
+**Podróż obejmowała zmianę czasu (koniec marca / października)**
+Wpisuj daty i godziny czasem polskim – kalkulator sam uwzględnia przestawienie zegarów. Np. wyjazd 25.10.2026 o 0:00 i powrót o 12:00 to 13 h podróży, a 29.03.2026 od 0:00 do 12:00 – 11 h. Dotyczy obu kalkulatorów.
+
 **Pracownik trafił do szpitala za granicą**
 W sekcji 2 wpisz liczbę dób w szpitalu w kolumnie **Doby w szpitalu** przy danym kraju. Za każdą taką dobę przysługuje 25% diety (§ 15). Za te doby nie wpisuj zapewnionych posiłków. Koszty leczenia (§ 19) wpisz w „Inne wydatki wg załączników”.
 
 **Kalkulator nie liczy kilometrówki**
-Tak, to celowe. Przejazdy, noclegi wg rachunków i inne wydatki wpisuje się gotowymi kwotami – trafiają na druk delegacji i do kwoty ogółem.
+Jeszcze nie – kilometrówka jest zapowiedziana w wersji 3.0 (zobacz [Co dalej](#co-dalej--wersja-30)). Na razie przejazdy, noclegi wg rachunków i inne wydatki wpisuje się gotowymi kwotami – trafiają na druk delegacji i do kwoty ogółem.
 
 ## Zasady obliczeń
 
@@ -123,6 +129,7 @@ Rozporządzenie MPiPS z 29.01.2013 w sprawie należności przysługujących prac
 | §12 – czas | Od przekroczenia granicy w drodze za granicę do przekroczenia jej w drodze powrotnej (samolot: start – lądowanie). Etap kończy się wjazdem do kolejnego kraju. |
 | §13 – dieta | Za każdą pełną dobę 100%; niepełna doba: do 8 h – 1/3, ponad 8 do 12 h – 1/2, ponad 12 h – 100%. Liczona osobno dla każdego kraju. |
 | §14 – posiłki | Śniadanie −15%, obiad −30%, kolacja −30% diety dziennej. Dieta nie spada poniżej zera. |
+| §14 ust. 4 – należność na wyżywienie | Pieniądze na wyżywienie od strony zagranicznej pomniejszają dietę; gdy są równe diecie lub wyższe – dieta nie przysługuje. |
 | §15 – szpital | Za każdą dobę pobytu w szpitalu lub innym zakładzie leczniczym 25% diety. |
 | §16 – noclegi | Wg rachunku w granicach limitu noclegu kraju (ponad limit – za zgodą pracodawcy); bez rachunku – ryczałt 25% limitu. |
 | §20 – kurs | Średni kurs NBP (tabela A) z ostatniego dnia roboczego przed datą przedłożenia rachunku albo z dnia tej daty (do wyboru). Przy dniu wolnym – ostatni wcześniejszy kurs. |
@@ -144,7 +151,7 @@ Dane z pliku z przykładem: wyjazd samochodem do Monachium i Linzu, 2 śniadania
 | Kurs NBP | 4,3171 (tab. 175/A/NBP/2026 z 09.09.2026) | 4,3171 |
 | **Dieta w PLN** | 99,63 × 4,3171 = **430,11 PLN** | 115,90 × 4,3171 = **500,35 PLN** |
 
-Dieta razem: 215,53 EUR = **930,46 PLN**. Do tego noclegi 380 EUR × 4,3171 = 1 640,50 PLN, więc ogółem do rozliczenia **2 570,96 PLN**. Kwoty w PLN są liczone i zaokrąglane osobno dla każdego kraju.
+Dieta razem: 215,53 EUR = **930,46 PLN**. Do tego noclegi (dwa rachunki w tabeli sekcji 5: 220 + 160 EUR) 380 EUR × 4,3171 = 1 640,50 PLN, więc ogółem do rozliczenia **2 570,96 PLN**. Kwoty w PLN są liczone i zaokrąglane osobno dla każdego kraju.
 
 **Przypadek kontrolny**: Węgry, 28.09.2026 12:00 → 02.10.2026 16:00, bez posiłków, kurs z 08.10.2026 → **4 dni 4 godz. 0 min, 190,67 EUR, 834,92 PLN** (kurs 4,3789, tabela 196/A/NBP/2026).
 
@@ -157,8 +164,8 @@ Plik `Kalkulator_delegacji_krajowej.xlsx` liczy dietę za podróż służbową n
 ![Kalkulator diety krajowej](docs/kalkulator-krajowy.png)
 
 1. **Sekcja 1** – dane polecenia wyjazdu oraz **wyjazd i powrót** (data i godzina). Od wyjazdu do powrotu liczy się dieta. Pole „Do miejscowości zamieszkania?” ustaw na „tak”, jeśli delegacja jest do miejscowości, w której pracownik mieszka – wtedy dieta nie przysługuje.
-2. **Sekcja 2** – miejscowości docelowe z godzinami przyjazdu i wyjazdu (do druku), zapewnione posiłki i koszty przejazdów (wiersz „Powrót” = przejazd powrotny).
-3. **Sekcja 4** – noclegi wg rachunków i inne wydatki kwotami. Noclegi wg rachunków są zwracane najwyżej do limitu: 20 × dieta (900 zł) za każdą noc z rachunkiem (§ 8 ust. 1); zgodę pracodawcy na wyższy koszt (§ 8 ust. 2) zaznaczysz w arkuszu **Ryczałty**.
+2. **Sekcja 2** – do 8 miejscowości docelowych z godzinami przyjazdu i wyjazdu (do druku), zapewnione posiłki i koszty przejazdów (wiersz „Powrót” = przejazd powrotny).
+3. **Sekcja 4** – tabele noclegów wg rachunków i innych wydatków (każdy rachunek w osobnym wierszu: opis i kwota). Noclegi wg rachunków są zwracane najwyżej do limitu: 20 × dieta (900 zł) za każdą noc z rachunkiem (§ 8 ust. 1); zgodę pracodawcy na wyższy koszt (§ 8 ust. 2) zaznaczysz w arkuszu **Ryczałty**.
 4. Arkusz **Ryczałty** – liczba noclegów bez rachunku w każdej miejscowości (**150% diety** = 67,50 zł za nocleg, gdy trwał co najmniej 6 h między 21:00 a 7:00, § 8) i ryczałt na komunikację miejscową (**20% diety** = 9 zł za każdą rozpoczętą dobę podróży, § 9 – domyślnie „nie”, bo nie przysługuje, gdy nie ponosisz kosztów dojazdów, np. jeździsz samochodem). Wynik trafia do sekcji 4.
 
 Zasady (§ 7 rozporządzenia MPiPS z 29.01.2013, t.j. Dz.U. 2023 poz. 2190):
@@ -171,11 +178,15 @@ Zasady (§ 7 rozporządzenia MPiPS z 29.01.2013, t.j. Dz.U. 2023 poz. 2190):
 | ponad dobę: każda pełna doba | 100% |
 | ponad dobę: niepełna doba do 8 h / ponad 8 h | 50% / 100% |
 
-Zapewnione bezpłatnie posiłki pomniejszają dietę: śniadanie 25%, obiad 50%, kolacja 25% stawki 45 zł. Dieta nie spada poniżej zera, a przy całodziennym wyżywieniu nie przysługuje.
+Zapewnione bezpłatnie posiłki pomniejszają dietę: śniadanie 25%, obiad 50%, kolacja 25% stawki 45 zł. Dieta nie spada poniżej zera, a przy całodziennym wyżywieniu nie przysługuje. Czas podróży uwzględnia zmianę czasu letni/zimowy (25.10.2026 0:00–12:00 = 13 h → pełna dieta).
 
 **Przykład z pliku:** wyjazd z Poznania 03.11.2026 06:00, powrót 05.11.2026 19:30 = 61 h 30 min = 2 doby + 13 h 30 min (ponad 8 h → pełna dieta), czyli 3 diety × 45 zł = 135,00 zł. Potrącenie za 2 śniadania w hotelu: 2 × 25% × 45 zł = 22,50 zł. **Należna dieta: 112,50 zł.** Z noclegami 480 zł ogółem do rozliczenia **592,50 zł**.
 
 Stawka diety i procenty za posiłki są w arkuszu **Parametry**. Firma spoza sfery budżetowej może w regulaminie ustalić wyższą dietę, ale nie niższą niż z rozporządzenia.
+
+## Co dalej – wersja 3.0
+
+Następna wersja doda **kilometrówkę**: zwrot kosztów przejazdu samochodem, motocyklem lub motorowerem niebędącym własnością pracodawcy – liczba kilometrów × stawka za 1 km (nie wyższa niż stawka maksymalna z rozporządzenia, stawki do zmiany w arkuszu „Parametry”), z kilometrami i stawką na druku delegacji. Szczegóły zostaną dopracowane na podstawie przykładowego rozliczenia z firmy – uwagi i przykłady mile widziane w [Issues](https://github.com/krystianr84/delegacja_zagraniczna_plus/issues).
 
 ## Zgłoś błąd albo pomysł
 

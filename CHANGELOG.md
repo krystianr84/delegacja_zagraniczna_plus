@@ -2,6 +2,22 @@
 
 Numer wersji jest widoczny w nagłówku arkusza Kalkulator i w arkuszu Instrukcja. Pliki poszczególnych wersji są w [Wydaniach (Releases)](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases).
 
+## Zapowiedź: 3.0 – kilometrówka
+
+W przygotowaniu: zwrot kosztów przejazdu samochodem, motocyklem lub motorowerem niebędącym własnością pracodawcy – liczba kilometrów × stawka za 1 km (nie wyższa niż stawka maksymalna z rozporządzenia; stawki edytowalne w arkuszu „Parametry”), z liczbą km i stawką na druku delegacji. Szczegóły (stawka z regulaminu firmy czy maksymalna, kilometry na odcinkach trasy czy łącznie, kalkulator krajowy) zostaną ustalone na podstawie przykładowego rozliczenia z firmy.
+
+## 2.9 (02.12.2026)
+
+**Dodano**
+- **Do 8 etapów** w obu kalkulatorach (wcześniej 5): zagraniczny – 8 krajów / miejscowości w sekcji 2, krajowy (wersja 1.3) – 8 miejscowości. Tabela przejazdów na druku Delegacji ma tyle wierszy, ile trzeba (dom → 8 miejscowości → dom), i nadal mieści się na 2. stronie.
+- **Tabele noclegów wg rachunków i innych wydatków** (sekcja 5 zagranicznego, sekcja 4 krajowego): po 8 wierszy z opisem (np. „Hotel – Monachium”, „Parking”), kwotą i – w zagranicznym – walutą przeliczaną po kursie NBP. Sumy trafiają do podsumowania (limit noclegów liczony od sumy rachunków), do kwoty ogółem i na druk Delegacji.
+- **Zmiana czasu letni/zimowy** w obu kalkulatorach: czas podróży i pobytu w kraju liczony z uwzględnieniem przestawienia zegarów (ostatnia niedziela marca 2:00 → 3:00, ostatnia niedziela października 3:00 → 2:00). Przykład: 25.10.2026 0:00–12:00 = 13 h (wcześniej 12 h), 29.03.2026 0:00–12:00 = 11 h. Daty i godziny wpisuje się czasem polskim.
+- **Należność na wyżywienie od strony zagranicznej** (kalkulator zagraniczny, § 14 ust. 4): nowa kolumna „Należność na wyżywienie” w sekcji 2 (kwota w walucie diety kraju). Pomniejsza dietę za pobyt w danym kraju; gdy jest równa diecie lub wyższa, dieta nie przysługuje. Widać ją w kolumnie „Potrącenie (posiłki, szpital, należność)” sekcji 3 i „Potrącenia” w Raporcie.
+- 13 testów regresji (8 etapów, kilka rachunków w tabelach, zmiana czasu jesienią i wiosną w obu kalkulatorach, należność niższa i wyższa od diety).
+
+**Zmieniono**
+- Układ arkusza Kalkulator: wiersz „Powrót” i kolejne sekcje przesunęły się w dół (etapy w wierszach 15–22, powrót w 23). Pozycja „Dojazdy udokumentowane” jest wpisywana w podsumowaniu sekcji 5 / 4. Dane z pliku w poprzednim układzie (5 etapów) przenosi `build/przenies_dane.ps1 -ZLayout layout_2.8.json` (krajowy: `layout_krajowa_1.2.json`).
+
 ## 2.8 (02.12.2026)
 
 **Dodano**

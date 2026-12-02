@@ -181,6 +181,16 @@ def odblokuj_scalenia(wb):
                         c.protection = Protection(locked=False)
 
 
+def czas_pl(a, b):
+    """Czas od a do b w dniach (formuła Excela) z uwzględnieniem zmiany czasu w Polsce.
+    Daty i godziny wpisuje się czasem polskim (zegarowym); obie chwile przeliczane są na czas uniwersalny:
+    czas letni od ostatniej niedzieli marca 2:00 do ostatniej niedzieli października 3:00 (UE: 1:00 UTC).
+    Przykład: 25.10.2026 0:00 → 12:00 = 13 h, 29.03.2026 0:00 → 12:00 = 11 h."""
+    lato = ('LAMBDA(t,LET(rok,YEAR(t),mar,DATE(rok,3,31),paz,DATE(rok,10,31),'
+            'AND(t>=mar-MOD(WEEKDAY(mar,2),7)+2/24,t<paz-MOD(WEEKDAY(paz,2),7)+3/24)))')
+    return f'LET(lato_pl,{lato},od_,{a},do_,{b},do_-od_-(lato_pl(do_)-lato_pl(od_))/24)'
+
+
 def slownie(x, jedn=""):
     """Kwota słownie po polsku, np. 930,46 → „dziewięćset trzydzieści 46/100”; jedn wstawiana przed groszami.
     jedn jako krotka (1, 2–4, 5+) odmienia jednostkę jak tysiące: („złoty i”, „złote i”, „złotych i”) →
@@ -342,10 +352,11 @@ def druk_delegacji(dele, F, p):
     dtxt(f"I{H1}", "Koszty przejazdu", f8, h="center")
     for c, l in zip("BCDEFGI", ["miejscowość", "data", "godz.", "miejscowość", "data", "godz.", "zł i gr"]):
         dtxt(f"{c}{H2}", l, f8, h="center")
-    T0, T1 = H2 + 1, H2 + 8
+    NT = max(8, p["POWROT_IDX"])   # wiersze trasy: dom → miejscowości → dom (co najmniej 8, jak na wzorze druku)
+    T0, T1 = H2 + 1, H2 + NT
     frame(f"B{H1}:I{T1}", inner=True)
     hgt(range(T0, T1 + 1), 17)
-    for i in range(1, 9):
+    for i in range(1, NT + 1):
         r = T0 + i - 1
         L = (f'LET(n,{p["N_ET"]},i,{i},p,{MIEJSCA},dom,{DOM},pocz,{START},kon,{KONIEC},puste,OR(n=0,i>n+1),'
              f'prz,{p["PRZYJ"]},wyj,{p["WYJAZ"]},')

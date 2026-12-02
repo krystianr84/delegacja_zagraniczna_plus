@@ -7,7 +7,7 @@ $File = [IO.Path]::GetFullPath($File)
 $L = Get-Content (Join-Path $PSScriptRoot "layout_krajowa.json") -Raw -Encoding utf8 | ConvertFrom-Json
 $W = $L.WYJ; $P = $L.POW; $E0 = $L.E0
 $S = "F$E0"; $O = "G$E0"; $K = "H$E0"   # śniadania, obiady, kolacje (etap 1)
-$noc = "C$($L.KO0 + 2)"
+$noc = "C$($L.NO0)"   # tabela noclegów wg rachunków (przykład: 480 zł w 1. wierszu)
 # podróż jednodniowa od 06:00 bez godzin przyjazdu/wyjazdu, bez posiłków i bez rachunku za nocleg; czas ustawia $P
 $dzien = "D$E0=;E$E0=;$S=0;$noc=;$W=2026-11-03 06:00"
 $przypadki = @(
@@ -38,6 +38,11 @@ $przypadki = @(
     @{ N = "noclegi ponad limit za zgodą pracodawcy"; Set = "$noc=2000;Ryczałty!F6=tak"; E1 = "OK"; Ogolem = "2 112,50" },
     @{ N = "limit przy nocy bez rachunku: 1 × 900 zł + ryczałt 67,50"; Set = "$noc=2000;Ryczałty!E10=1"; E1 = "OK"; Ogolem = "1 080,00" },
     @{ N = "noclegi wg rachunków, a wszystkie noce bez rachunku"; Set = "Ryczałty!E10=2"; E1 = "Noclegi wg rachunków, a brak nocy" },
+    @{ N = "zmiana czasu (jesień): 25.10 0:00–12:00 = 13 h → 100%"; Set = "$dzien;$W=2026-10-25 00:00;$P=2026-10-25 12:00"; E1 = "OK"; Dieta = "45,00" },
+    @{ N = "zmiana czasu (wiosna): 29.03 0:00–12:30 = 11,5 h → 50%"; Set = "$dzien;$W=2026-03-29 00:00;$P=2026-03-29 12:30"; E1 = "OK"; Dieta = "22,50" },
+    @{ N = "8 miejscowości (Gdańsk + 7 kolejnych)"; Set = "C16=Miasto 2;C17=Miasto 3;C18=Miasto 4;C19=Miasto 5;C20=Miasto 6;C21=Miasto 7;C22=Miasto 8"; E1 = "OK"; Dieta = "112,50" },
+    @{ N = "noclegi: dwa rachunki 480 + 300 zł"; Set = "C$($L.NO0 + 1)=300"; E1 = "OK"; Ogolem = "892,50" },
+    @{ N = "inne wydatki: 20 + 30 zł"; Set = "C$($L.IN0)=20;C$($L.IN0 + 1)=30"; E1 = "OK"; Ogolem = "642,50" },
     @{ N = "słownie: pusty druk → puste pole"; Set = "$W=;$P=;C$E0=;D$E0=;E$E0=;$S=;$noc="; E1 = "Uzupełnij wyjazd"; Slownie = "" }
 )
 $x = New-Object -ComObject Excel.Application
