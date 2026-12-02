@@ -3,11 +3,14 @@ param([string]$File = (Join-Path $PSScriptRoot "..\wydanie\Kalkulator_delegacji_
 # Każdy przypadek: zmiany danych (-Set jak w verify.ps1), oczekiwany początek komunikatu kontroli E1 i kwoty (tekst jak w polskim Excelu;
 # dieta 0 wyświetla się jako „-”). Kod wyjścia 1, gdy którykolwiek przypadek się nie zgadza. Nie wymaga internetu.
 $OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8
+$ErrorActionPreference = "Stop"   # błąd Excela (np. plik się nie otwiera) przerywa testy z kodem wyjścia 1
 $File = [IO.Path]::GetFullPath($File)
 $L = Get-Content (Join-Path $PSScriptRoot "layout_krajowa.json") -Raw -Encoding utf8 | ConvertFrom-Json
 $W = $L.WYJ; $P = $L.POW; $E0 = $L.E0
 $S = "F$E0"; $O = "G$E0"; $K = "H$E0"   # śniadania, obiady, kolacje (etap 1)
-$noc = "C$($L.NO0)"   # tabela noclegów wg rachunków (przykład: 480 zł w 1. wierszu)
+$noc = "C$($L.NO0)"
+# kilometrówka (sekcja 3): przełącznik, odcinek 1 (pojazd F, km G, koszt H), jazda na miejscu 1
+$kmOn = "$($L.POLA.KM_ON)=tak"; $o1 = $L.PR0; $j1 = $L.JM0   # tabela noclegów wg rachunków (przykład: 480 zł w 1. wierszu)
 # podróż jednodniowa od 06:00 bez godzin przyjazdu/wyjazdu, bez posiłków i bez rachunku za nocleg; czas ustawia $P
 $dzien = "D$E0=;E$E0=;$S=0;$noc=;$W=2026-11-03 06:00"
 $przypadki = @(
@@ -23,7 +26,7 @@ $przypadki = @(
     @{ N = "10 h ze śniadaniem → 11,25"; Set = "$dzien;$P=2026-11-03 16:00;$S=1"; E1 = "OK"; Dieta = "11,25" },
     @{ N = "13 h, całodzienne wyżywienie → 0"; Set = "$dzien;$P=2026-11-03 19:00;$S=1;$O=1;$K=1"; E1 = "OK"; Dieta = "-" },
     @{ N = "podróż do miejscowości zamieszkania → 0"; Set = "$($L.ZAMIESZK)=tak"; E1 = "OK"; Dieta = "-"; Ogolem = "480,00" },
-    @{ N = "przejazd powrotny w ogółem i druku"; Set = "J$($L.RET)=150"; E1 = "OK"; Dieta = "112,50"; Ogolem = "742,50" },
+    @{ N = "przejazd powrotny w ogółem i druku"; Set = "H$($L.PR0 + $L.ETAPY)=150"; E1 = "OK"; Dieta = "112,50"; Ogolem = "742,50" },
     @{ N = "tekst zamiast daty"; Set = "$W=abc"; E1 = "Niepoprawna data" },
     @{ N = "brak wyjazdu"; Set = "$W="; E1 = "Uzupełnij wyjazd" },
     @{ N = "powrót przed wyjazdem"; Set = "$P=2026-11-02 10:00"; E1 = "Powrót musi być po wyjeździe" },
@@ -43,7 +46,13 @@ $przypadki = @(
     @{ N = "8 miejscowości (Gdańsk + 7 kolejnych)"; Set = "C16=Miasto 2;C17=Miasto 3;C18=Miasto 4;C19=Miasto 5;C20=Miasto 6;C21=Miasto 7;C22=Miasto 8"; E1 = "OK"; Dieta = "112,50" },
     @{ N = "noclegi: dwa rachunki 480 + 300 zł"; Set = "C$($L.NO0 + 1)=300"; E1 = "OK"; Ogolem = "892,50" },
     @{ N = "inne wydatki: 20 + 30 zł"; Set = "C$($L.IN0)=20;C$($L.IN0 + 1)=30"; E1 = "OK"; Ogolem = "642,50" },
-    @{ N = "słownie: pusty druk → puste pole"; Set = "$W=;$P=;C$E0=;D$E0=;E$E0=;$S=;$noc="; E1 = "Uzupełnij wyjazd"; Slownie = "" }
+    @{ N = "słownie: pusty druk → puste pole"; Set = "$W=;$P=;C$E0=;D$E0=;E$E0=;$S=;$noc="; E1 = "Uzupełnij wyjazd"; Slownie = "" },
+    @{ N = "kilometrówka: 300 km autem > 900 cm³ (1,15 zł)"; Set = "$kmOn;F$o1=auto > 900 cm³;G$o1=300"; E1 = "OK"; Dieta = "112,50"; Ogolem = "937,50"; DrukKm = "samochód służbowy 300 km × 1,15 zł" },
+    @{ N = "kilometrówka: jazdy na miejscu 40 km autem ≤ 900 cm³"; Set = "$kmOn;F$j1=auto ≤ 900 cm³;G$j1=40"; E1 = "OK"; Ogolem = "628,10" },
+    @{ N = "kilometrówka: stawka zmieniona w Parametry (1,00 zł)"; Set = "$kmOn;F$o1=auto > 900 cm³;G$o1=100;Parametry!C16=1"; E1 = "OK"; Ogolem = "692,50" },
+    @{ N = "kilometrówka: km przy wyłączonej opcji"; Set = "F$o1=auto > 900 cm³;G$o1=300"; E1 = "Wpisano kilometry" },
+    @{ N = "kilometrówka: auto elektryczne bez stawki"; Set = "$kmOn;F$o1=auto elektryczne;G$o1=100"; E1 = "Brak stawki za 1 km" },
+    @{ N = "kilometrówka: jazdy na miejscu przy ryczałcie na komunikację"; Set = "$kmOn;F$j1=motocykl;G$j1=40;Ryczałty!F5=tak"; E1 = "Jazdy na miejscu kilometrówką" }
 )
 $x = New-Object -ComObject Excel.Application
 $x.DisplayAlerts = $false
@@ -58,8 +67,8 @@ try {
             $wynik = @()
             $e1 = $k.Range("E1").Text
             if (-not $e1.StartsWith($p.E1)) { $wynik += "kontrola: '$e1', oczekiwano '$($p.E1)...'" }
-            $dieta = $k.Range("L$($L.R0)").Text
-            if ($p.Dieta -and $dieta -ne $p.Dieta) { $wynik += "dieta: '$dieta', oczekiwano '$($p.Dieta)'  ($($k.Range("B$($L.RN)").Text))" }
+            $w = $wb.Worksheets.Item($L.WYL); $dieta = $w.Range("L$($L.R0)").Text
+            if ($p.Dieta -and $dieta -ne $p.Dieta) { $wynik += "dieta: '$dieta', oczekiwano '$($p.Dieta)'  ($($w.Range("B$($L.RN)").Text))" }
             $d = $wb.Worksheets.Item("Delegacja")
             $og = $L.OG
             if ($p.Wyplata -and $k.Range("I2").Text -ne $p.Wyplata) { $wynik += "do wypłaty: $($k.Range("I2").Text), oczekiwano $($p.Wyplata)" }
@@ -72,6 +81,11 @@ try {
             if ($p.ContainsKey("Slownie")) {
                 $sl = [string]$d.Range("I$($og + 1)").Value2
                 if ($sl -ne $p.Slownie) { $wynik += "słownie: '$sl', oczekiwano '$($p.Slownie)'" }
+            }
+            if ($p.DrukKm) {
+                $f = $d.Range("B1:I200").Find("km ×", [Type]::Missing, -4163, 2)   # szukaj w wartościach, część tekstu
+                $t = if ($f) { $f.Text } else { "(brak)" }
+                if ($t -ne $p.DrukKm) { $wynik += "druk – środek lokomocji: '$t', oczekiwano '$($p.DrukKm)'" }
             }
             if ($p.E1 -eq "OK") {   # przy poprawnych danych żaden arkusz nie może mieć błędu #... (Value2: błąd = Int32)
                 foreach ($ws in $wb.Worksheets) {

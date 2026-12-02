@@ -1,4 +1,5 @@
 import json, os, sys, datetime as dt
+from copy import copy
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -10,7 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 PUSTY = "--pusty" in sys.argv[1:]   # pusty szablon: bez przykładowych danych (zostają tylko wartości domyślne)
 OUT = ARGS[0] if ARGS else os.path.join(HERE, "..", "Kalkulator_delegacji_zagranicznej.xlsx")
-WERSJA, WERSJA_DATA = "2.9", "02.12.2026"
+WERSJA, WERSJA_DATA = "3.0", "02.12.2026"
 kraje = json.load(open(os.path.join(HERE, "kraje.json"), encoding="utf-8"))
 WALUTY = ["EUR", "USD", "AUD", "DKK", "JPY", "CAD", "NOK", "CHF", "SEK", "GBP"]
 F = {}  # formuły wpisywane później przez Excel (Formula2)
@@ -25,6 +26,7 @@ ins = wb.create_sheet("Instrukcja")
 rap = wb.create_sheet("Raport")
 dele = wb.create_sheet("Delegacja")
 ryc = wb.create_sheet("Ryczałty")
+wyl = wb.create_sheet("Wyliczenia")
 przygotuj_arkusze(wb)
 
 
@@ -50,6 +52,7 @@ for r, l, v, s in P:
     par[f"B{r}"] = l
     inp(par[f"C{r}"], v, "0%")
     note(par, f"D{r}", "Źródło: " + s)
+KM_N, KM_S = stawki_km(par, 12)   # kilometrówka: B13:C17
 
 # ---------------- Kraje ----------------
 kra.column_dimensions["A"].width = 32
@@ -79,10 +82,13 @@ ETAPY = 8
 E0 = 15                 # pierwszy wiersz etapów (dane)
 E1 = E0 + ETAPY - 1
 RET = E1 + 1            # wiersz „Powrót” (przekroczenie granicy PL)
-R0 = RET + 4            # pierwszy wiersz wyliczeń
+PS = RET + 3            # sekcja 3 Kalkulatora: przejazdy (odcinki trasy, kilometrówka, jazdy na miejscu) – wspolne.sekcja_przejazdy()
+# arkusz „Wyliczenia”: dieta etapami i według walut
+R0 = 6                  # pierwszy wiersz wyliczeń
 R1 = R0 + ETAPY - 1
 RS = R1 + 1             # wiersz „DIETA RAZEM”
 V0 = RS + 2             # sekcja: dieta wg walut
+VL = V0 + 1 + len(WALUTY)
 
 # ---------------- Kursy NBP ----------------
 kur.column_dimensions["A"].width = 2
@@ -229,11 +235,10 @@ for a, l, v, fm_, n in dane:
     if n:
         kal[a].comment = Comment(n, "Kalkulator")
 
-# pasek sekcji 2 podzielony na grupy kolumn: dieta | miejscowość i godziny | przejazd
+# pasek sekcji 2 podzielony na grupy kolumn: dieta | miejscowość i godziny | szpital i wyżywienie
 GRUPY = [("B", "G", "2. Pobyt za granicą – kraj, wjazd i zapewnione posiłki (dieta)", "1F3864"),
          ("H", "J", "Miejscowość i godziny (do druku delegacji)", "2E75B6"),
-         ("K", "N", "Przejazd (do rachunku kosztów)", "548235"),
-         ("O", "V", "Szpital, wyżywienie", "C00000")]   # P:U ukryte – V widać obok O
+         ("K", "L", "Szpital, wyżywienie", "C00000")]
 for c0, c1, txt_, kol in GRUPY:
     kal[f"{c0}{E0-2}"] = txt_
     for c in kal[f"{c0}{E0-2}:{c1}{E0-2}"][0]:
@@ -241,20 +246,18 @@ for c0, c1, txt_, kol in GRUPY:
         c.font = f_sec
     kal[f"{c1}{E0-2}"].border = Border(right=Side(style="medium", color="FFFFFF"))
 kal.row_dimensions[E0 - 2].height = 20
-hdr(kal, E0 - 1, "BCDEFGHIJKLMNO", ["Etap", "Kraj", "Wjazd do kraju (data i godz.)",
-                                 "Śniadania (szt.)", "Obiady (szt.)", "Kolacje (szt.)",
-                                 "Miejscowość", "Przyjazd (data i godz.)", "Wyjazd (data i godz.)",
-                                 "Środek lokomocji", "Koszt", "Waluta", "Koszt (PLN)", "Doby w szpitalu"], 32)
+hdr(kal, E0 - 1, "BCDEFGHIJKL", ["Etap", "Kraj", "Wjazd do kraju (data i godz.)",
+                                "Śniadania (szt.)", "Obiady (szt.)", "Kolacje (szt.)",
+                                "Miejscowość", "Przyjazd (data i godz.)", "Wyjazd (data i godz.)",
+                                "Doby w szpitalu", "Należność na wyżywienie"], 32)
 kal[f"B{E0-1}"].comment = Comment("Każdy kraj to osobny etap. Etap trwa do wjazdu do następnego kraju albo do powrotu przez granicę.\n"
                                   "Kilka miejscowości w tym samym kraju = kolejne etapy z tym samym krajem – dieta liczy się dla nich łącznie, jak za jeden pobyt.\n"
                                   "Kolejny wiersz uaktywnia się po wybraniu kraju w poprzednim.", "Kalkulator")
 kal[f"E{E0-1}"].comment = Comment("Liczba posiłków zapewnionych w tym kraju (np. śniadania w cenie hotelu) – pomniejszają dietę (§14).", "Kalkulator")
-kal[f"K{E0-1}"].comment = Comment("Puste = środek lokomocji z sekcji 1.", "Kalkulator")
-hdr(kal, E0 - 1, "V", ["Należność na wyżywienie"], 32)
-kal[f"V{E0-1}"].comment = Comment("Kwota otrzymana od strony zagranicznej (np. od klienta) na wyżywienie w tym kraju, w walucie diety kraju.\n"
-                                  "Pomniejsza dietę; gdy jest równa diecie lub wyższa – dieta nie przysługuje (§14 ust. 4).", "Kalkulator")
-kal[f"O{E0-1}"].comment = Comment("Liczba dób pobytu w szpitalu lub innym zakładzie leczniczym w tym kraju – za każdą przysługuje 25% diety (§15).\n"
+kal[f"K{E0-1}"].comment = Comment("Liczba dób pobytu w szpitalu lub innym zakładzie leczniczym w tym kraju – za każdą przysługuje 25% diety (§15).\n"
                                   "Za doby w szpitalu nie wpisuj zapewnionych posiłków.", "Kalkulator")
+kal[f"L{E0-1}"].comment = Comment("Kwota otrzymana od strony zagranicznej (np. od klienta) na wyżywienie w tym kraju, w walucie diety kraju.\n"
+                                  "Pomniejsza dietę; gdy jest równa diecie lub wyższa – dieta nie przysługuje (§14 ust. 4).", "Kalkulator")
 przyklad = {
     E0: ["Niemcy", dt.datetime(2026, 9, 14, 10, 30), 2, 0, 0, "Monachium",
          dt.datetime(2026, 9, 14, 12, 15), dt.datetime(2026, 9, 16, 9, 0)],
@@ -272,12 +275,12 @@ for i in range(ETAPY):
     for c, v, fm in zip("CDEFGHIJ", vals, [None, DT, "0", "0", "0", None, DT, DT]):
         inp(kal[f"{c}{r}"], v, fm)
         kal[f"{c}{r}"].alignment = Alignment(horizontal="center")
-    inp(kal[f"O{r}"], fmt="0")
-    kal[f"O{r}"].alignment = Alignment(horizontal="center")
-    inp(kal[f"V{r}"], fmt=M2)
+    inp(kal[f"K{r}"], fmt="0")
+    kal[f"K{r}"].alignment = Alignment(horizontal="center")
+    inp(kal[f"L{r}"], fmt=M2)
 kal[f"B{RET}"] = "Powrót"
 kal[f"C{RET}"] = "Polska"
-for c in "BCEFGHIJ":
+for c in "BCEFGHIJKL":
     kal[f"{c}{RET}"].border = box
     kal[f"{c}{RET}"].fill = fill_off
     kal[f"{c}{RET}"].alignment = Alignment(horizontal="center")
@@ -287,26 +290,49 @@ kal[f"D{RET}"].alignment = Alignment(horizontal="center")
 kal.merge_cells(f"E{RET}:G{RET}")
 kal[f"E{RET}"] = "koniec pobytu za granicą (§12)"
 kal[f"E{RET}"].font = f_note
-# przejazd do danego kraju (wiersz „Powrót” = przejazd powrotny); waluta obca → kurs NBP jak dla diety
-pln = lambda kw, wal: (f'IF(N({kw})=0,"",IF(OR({wal}="",{wal}="PLN"),{kw},'
-                       f'IFERROR(ROUND({kw}*XLOOKUP({wal},{KURS_W},{KURS_K}),2),"brak kursu")))')
-for r in range(E0, RET + 1):
-    inp(kal[f"K{r}"])
-    inp(kal[f"L{r}"], fmt=M2)
-    inp(kal[f"M{r}"], "PLN")
-    kal[f"M{r}"].alignment = Alignment(horizontal="center")
-    out(kal[f"N{r}"], M2)
-    F[f"Kalkulator!N{r}"] = f"={pln(f'L{r}', f'M{r}')}"
-kal.column_dimensions["N"].width = 13
-kal.column_dimensions["O"].width = 13
-kal.column_dimensions["V"].width = 15
+kal.column_dimensions["K"].width = 13
+kal.column_dimensions["L"].width = 15
 kal[f"I{E0}"].comment = Comment("Godzina dotarcia na miejsce (hotel / klient).\nPuste = chwila wjazdu do kraju.\n"
                                 "Tylko do druku delegacji – nie wpływa na dietę.", "Kalkulator")
 kal[f"J{E0}"].comment = Comment("Godzina wyjazdu z miejscowości (np. z hotelu).\nPuste = wjazd do kolejnego kraju "
                                 "albo powrót przez granicę.\nTylko do druku delegacji – nie wpływa na dietę.", "Kalkulator")
+# pod etapami: dieta należna (szczegóły w arkuszu „Wyliczenia”)
+kal.merge_cells(f"B{RET+1}:L{RET+1}")
+kal[f"B{RET+1}"].font = Font(name=FONT, size=9, italic=True, color="1F3864")
+F[f"Kalkulator!B{RET+1}"] = (f'=IF(COUNTIF(Wyliczenia!$M${R0}:$M${R1},"brak kursu")>0,"Dieta: brak kursu NBP – szczegóły w arkuszu „Wyliczenia”",'
+                             f'IF(N(Wyliczenia!M{RS})=0,"","Dieta należna: "&FIXED(Wyliczenia!M{RS},2)&" zł"'
+                             f'&IFERROR(" ("&TEXTJOIN(" + ",TRUE,FILTER(FIXED(Wyliczenia!C{V0+2}:C{VL},2)&" "&Wyliczenia!B{V0+2}:B{VL},Wyliczenia!C{V0+2}:C{VL}<>0))&")","")'
+                             f'&" – wyliczenie etapami: arkusz „Wyliczenia”"))')
 
-sec(kal, R0 - 2, "3. Wyliczenie diety (automatycznie)", "M")
-hdr(kal, R0 - 1, "BCDEFGHIJKLM", [
+# sekcja 3: przejazdy – odcinki trasy (wiersz k = dojazd do etapu k, ostatni = powrót), kilometrówka, jazdy na miejscu
+# przejazd: waluta obca → kurs NBP jak dla diety
+pln = lambda kw, wal: (f'IF(N({kw})=0,"",IF(OR({wal}="",{wal}="PLN"),{kw},'
+                       f'IFERROR(ROUND({kw}*XLOOKUP({wal},{KURS_W},{KURS_K}),2),"brak kursu")))')
+DOM_K = f'IF(${MIEJ[0]}${MIEJ[1:]}="","Polska",${MIEJ[0]}${MIEJ[1:]})'
+miejsce = lambda r: f'IF($H${r}<>"",$H${r},$C${r})'
+N_ET_K = f'COUNTIF($C${E0}:$C${E1},"?*")'
+
+
+def trasa(j):
+    if j < ETAPY:
+        k = E0 + j
+        return f'IF($C${k}="","",{DOM_K if j == 0 else miejsce(k - 1)}&" → "&{miejsce(k)})'
+    return (f'IF({N_ET_K}=0,"",INDEX(IF($H${E0}:$H${E1}<>"",$H${E0}:$H${E1},$C${E0}:$C${E1}),{N_ET_K})'
+            f'&" → "&{DOM_K})')
+
+
+PRZ = sekcja_przejazdy(kal, F, PS, ETAPY + 1, trasa, KM_N, KM_S, f"${SROD[0]}${SROD[1:]}", E0, waluta=WALUTY, pln=pln)
+PR0, PR1, JM0, JM1, KMON = PRZ["PR0"], PRZ["PR1"], PRZ["JM0"], PRZ["JM1"], PRZ["ON"]
+
+# ---------------- Wyliczenia (dieta etapami i wg walut – tylko formuły) ----------------
+for k_, v_ in widths.items():
+    wyl.column_dimensions[k_].width = v_
+wyl["B1"] = "Wyliczenia diety (automatycznie)"
+wyl["B1"].font = f_title
+wyl["B2"] = "arkusz liczy się sam z danych w arkuszu „Kalkulator” · dieta wg §13–15 rozporządzenia MPiPS z 29.01.2013"
+wyl["B2"].font = f_sub
+sec(wyl, R0 - 2, "1. Wyliczenie diety dla każdego etapu", "M")
+hdr(wyl, R0 - 1, "BCDEFGHIJKLM", [
     "Etap", "Kraj", "Waluta", "Dieta za dobę", "Od", "Do", "Czas (godz.)", "Liczba diet",
     "Potrącenie (posiłki, szpital, należność)", "Dieta należna (waluta)", "Kurs NBP", "Dieta należna (PLN)"], 42)
 fm = {"C": None, "D": None, "E": "#,##0.00", "F": DT, "G": DT, "H": "0.00", "I": "0.0000",
@@ -318,64 +344,77 @@ fm = {"C": None, "D": None, "E": "#,##0.00", "F": DT, "G": DT, "H": "0.00", "I":
 # U = doby w szpitalu w grupie, W = należność na wyżywienie od strony zagranicznej w grupie (§14 ust. 4).
 POM = "PQRSTUW"
 for c in POM:
-    kal.column_dimensions[c].hidden = True
+    wyl.column_dimensions[c].hidden = True
+KAL = "Kalkulator!"
 for i in range(ETAPY):
     r, k = R0 + i, E0 + i
-    nxt = f'IF(C{k+1}<>"",D{k+1},$D${RET})' if i < ETAPY - 1 else f"$D${RET}"
-    kal[f"B{r}"] = f"Etap {i+1}"
-    kal[f"B{r}"].border = box
-    kal[f"B{r}"].alignment = Alignment(horizontal="center")
+    nxt = f'IF({KAL}C{k+1}<>"",{KAL}D{k+1},{KAL}$D${RET})' if i < ETAPY - 1 else f"{KAL}$D${RET}"
+    wyl[f"B{r}"] = f"Etap {i+1}"
+    wyl[f"B{r}"].border = box
+    wyl[f"B{r}"].alignment = Alignment(horizontal="center")
     for c, f_ in fm.items():
-        out(kal[f"{c}{r}"], f_, bold=(c in "KM"))
-    on = f'C{k}=""'
-    F[f"Kalkulator!P{r}"] = (f'=IF({on},"",{i+1})' if i == 0 else
-                             f'=IF({on},"",IF(C{k}=C{k-1},P{r-1},{i+1}))')
-    F[f"Kalkulator!T{r}"] = f'=IF(OR({on},P{r}<>{i+1}),"",COUNTIF($P${R0}:$P${R1},{i+1}))'
-    for c_pos, c_e in zip("QRSUW", "EFGOV"):
-        F[f"Kalkulator!{c_pos}{r}"] = f'=IF(T{r}="","",SUMIF($P${R0}:$P${R1},{i+1},{c_e}${E0}:{c_e}${E1}))'
+        out(wyl[f"{c}{r}"], f_, bold=(c in "KM"))
+    on = f'{KAL}C{k}=""'
+    F[f"Wyliczenia!P{r}"] = (f'=IF({on},"",{i+1})' if i == 0 else
+                             f'=IF({on},"",IF({KAL}C{k}={KAL}C{k-1},P{r-1},{i+1}))')
+    F[f"Wyliczenia!T{r}"] = f'=IF(OR({on},P{r}<>{i+1}),"",COUNTIF($P${R0}:$P${R1},{i+1}))'
+    for c_pos, c_e in zip("QRSUW", "EFGKL"):
+        F[f"Wyliczenia!{c_pos}{r}"] = f'=IF(T{r}="","",SUMIF($P${R0}:$P${R1},{i+1},{KAL}{c_e}${E0}:{c_e}${E1}))'
     glowny = f'ISNUMBER(T{r})'
     off = f'OR({on},NOT({glowny}))'          # pusty etap albo kontynuacja – bez diety
     # koniec grupy: wjazd w etapie po ostatnim etapie grupy (pusty etap / wiersz „Powrót” → powrót przez granicę)
-    koniec = (f'INDEX($D${E0}:$D${RET},LET(poz,{i+1}+T{r},'
-              f'IF(INDEX($C${E0}:$C${RET},poz)="",{ETAPY+1},poz)))')
-    F[f"Kalkulator!C{r}"] = f'=IF({on},"",C{k})'
-    F[f"Kalkulator!D{r}"] = f'=IF({on},"",XLOOKUP(C{k},{KR_A},{KR("B")},"?"))'
-    F[f"Kalkulator!E{r}"] = f'=IF({on},"",XLOOKUP(C{k},{KR_A},{KR("C")},0))'
-    F[f"Kalkulator!F{r}"] = f'=IF({on},"",D{k})'
-    F[f"Kalkulator!G{r}"] = f'=IF({on},"",IF({glowny},{koniec},{nxt}))'
+    koniec = (f'INDEX({KAL}$D${E0}:$D${RET},LET(poz,{i+1}+T{r},'
+              f'IF(INDEX({KAL}$C${E0}:$C${RET},poz)="",{ETAPY+1},poz)))')
+    F[f"Wyliczenia!C{r}"] = f'=IF({on},"",{KAL}C{k})'
+    F[f"Wyliczenia!D{r}"] = f'=IF({on},"",XLOOKUP({KAL}C{k},{KR_A},{KR("B")},"?"))'
+    F[f"Wyliczenia!E{r}"] = f'=IF({on},"",XLOOKUP({KAL}C{k},{KR_A},{KR("C")},0))'
+    F[f"Wyliczenia!F{r}"] = f'=IF({on},"",{KAL}D{k})'
+    F[f"Wyliczenia!G{r}"] = f'=IF({on},"",IF({glowny},{koniec},{nxt}))'
     # czas z uwzględnieniem zmiany czasu (daty czasem polskim) – czas_pl() w wspolne.py
-    F[f"Kalkulator!H{r}"] = f'=IF({on},"",IFERROR(MAX(0,ROUND(({czas_pl(f"F{r}", f"G{r}")})*1440,0)/60),0))'
+    F[f"Wyliczenia!H{r}"] = f'=IF({on},"",IFERROR(MAX(0,ROUND(({czas_pl(f"F{r}", f"G{r}")})*1440,0)/60),0))'
     # §13 ust. 3: pełne doby + niepełna doba: do 8 h 1/3, 8–12 h 1/2, ponad 12 h cała dieta
-    F[f"Kalkulator!I{r}"] = (f'=IF({on},"",IF({glowny},LET(h,H{r},d,INT(h/24),reszta,h-24*d,'
+    F[f"Wyliczenia!I{r}"] = (f'=IF({on},"",IF({glowny},LET(h,H{r},d,INT(h/24),reszta,h-24*d,'
                              f'd+IF(reszta=0,0,IF(reszta<=8,1/3,IF(reszta<=12,1/2,1)))),"↑ w etapie "&P{r}))')
     # §14 ust. 2: śniadanie 15%, obiad 30%, kolacja 30% diety dziennej (posiłki z całej grupy);
     # §15: za dobę w szpitalu 25% diety – potrącenie 75% diety za każdą dobę (niepełna doba: część jej diety)
-    F[f"Kalkulator!J{r}"] = (f'=IF({off},"",ROUND(E{r}*(N(Q{r})*Parametry!$C$3+N(R{r})*Parametry!$C$4'
+    F[f"Wyliczenia!J{r}"] = (f'=IF({off},"",ROUND(E{r}*(N(Q{r})*Parametry!$C$3+N(R{r})*Parametry!$C$4'
                              f'+N(S{r})*Parametry!$C$5+(1-Parametry!$C$10)*MIN(N(U{r}),I{r})),2)+ROUND(N(W{r}),2))')
     # §14 ust. 4: należność pieniężna na wyżywienie od strony zagranicznej pomniejsza dietę (K = MAX(0, dieta − potrącenia))
-    F[f"Kalkulator!K{r}"] = f'=IF({off},"",MAX(0,ROUND(E{r}*I{r}-J{r},2)))'
-    F[f"Kalkulator!L{r}"] = f'=IF({off},"",XLOOKUP(D{r},{KURS_W},{KURS_K},"brak kursu"))'
-    F[f"Kalkulator!M{r}"] = f'=IF({off},"",IF(ISNUMBER(L{r}),ROUND(K{r}*L{r},2),"brak kursu"))'
-kal[f"B{RS}"] = "DIETA RAZEM (PLN)"
+    F[f"Wyliczenia!K{r}"] = f'=IF({off},"",MAX(0,ROUND(E{r}*I{r}-J{r},2)))'
+    F[f"Wyliczenia!L{r}"] = f'=IF({off},"",XLOOKUP(D{r},{KURS_W},{KURS_K},"brak kursu"))'
+    F[f"Wyliczenia!M{r}"] = f'=IF({off},"",IF(ISNUMBER(L{r}),ROUND(K{r}*L{r},2),"brak kursu"))'
+wyl[f"B{RS}"] = "DIETA RAZEM (PLN)"
 for c in "BCDEFGHIJKLM":
-    kal[f"{c}{RS}"].fill = fill_tot
-    kal[f"{c}{RS}"].font = f_total
-    kal[f"{c}{RS}"].border = box
-F[f"Kalkulator!M{RS}"] = f"=SUM(M{R0}:M{R1})"
-kal[f"M{RS}"].number_format = M2
+    wyl[f"{c}{RS}"].fill = fill_tot
+    wyl[f"{c}{RS}"].font = f_total
+    wyl[f"{c}{RS}"].border = box
+F[f"Wyliczenia!M{RS}"] = f"=SUM(M{R0}:M{R1})"
+wyl[f"M{RS}"].number_format = M2
+wyl.conditional_formatting.add(f"B{R0}:M{R1}", FormulaRule(formula=[f'$C{R0}=""'], font=f_off))
+wyl.conditional_formatting.add(f"B{R0}:M{R1}", FormulaRule(formula=[f'ISTEXT($I{R0})'], font=f_off))   # kontynuacja pobytu w tym samym kraju
 
-sec(kal, V0, "4. Dieta według walut", "E")
-hdr(kal, V0 + 1, "BCDE", ["Waluta", "Dieta (waluta)", "Kurs NBP", "Dieta (PLN)"], 30)
+sec(wyl, V0, "2. Dieta według walut", "E")
+hdr(wyl, V0 + 1, "BCDE", ["Waluta", "Dieta (waluta)", "Kurs NBP", "Dieta (PLN)"], 30)
 for i, w in enumerate(WALUTY):
     r = V0 + 2 + i
-    kal[f"B{r}"] = w
-    kal[f"B{r}"].alignment = Alignment(horizontal="center")
+    wyl[f"B{r}"] = w
+    wyl[f"B{r}"].alignment = Alignment(horizontal="center")
     for c, f_ in zip("BCDE", [None, M2, "0.0000##", M2]):
-        out(kal[f"{c}{r}"], f_)
-    F[f"Kalkulator!C{r}"] = f'=SUMIF($D${R0}:$D${R1},B{r},$K${R0}:$K${R1})'
-    F[f"Kalkulator!D{r}"] = f'=IF(C{r}=0,"",XLOOKUP(B{r},{KURS_W},{KURS_K},"brak kursu"))'
-    F[f"Kalkulator!E{r}"] = f'=IF(D{r}="",0,IF(ISNUMBER(D{r}),ROUND(C{r}*D{r},2),"brak kursu"))'
-VL = V0 + 1 + len(WALUTY)
+        out(wyl[f"{c}{r}"], f_)
+    F[f"Wyliczenia!C{r}"] = f'=SUMIF($D${R0}:$D${R1},B{r},$K${R0}:$K${R1})'
+    F[f"Wyliczenia!D{r}"] = f'=IF(C{r}=0,"",XLOOKUP(B{r},{KURS_W},{KURS_K},"brak kursu"))'
+    F[f"Wyliczenia!E{r}"] = f'=IF(D{r}="",0,IF(ISNUMBER(D{r}),ROUND(C{r}*D{r},2),"brak kursu"))'
+for r_, t_ in enumerate([
+        "Czas: od wjazdu do kraju do wjazdu do kolejnego kraju albo powrotu przez granicę (§12), z uwzględnieniem zmiany czasu letni/zimowy.",
+        "Dieta: pełne doby 100%, niepełna doba do 8 h 1/3, ponad 8 do 12 h 1/2, ponad 12 h 100% (§13). Kolejne etapy z tym samym krajem liczone łącznie (wiersz „↑ w etapie”).",
+        "Potrącenia: posiłki 15% / 30% / 30% diety (§14 ust. 2), szpital 75% diety za dobę (§15), należność na wyżywienie od strony zagranicznej (§14 ust. 4); dieta ≥ 0."],
+        start=VL + 2):
+    note(wyl, f"B{r_}", t_)
+wyl.freeze_panes = "A4"
+wyl.page_setup.orientation = "landscape"
+wyl.page_setup.fitToWidth = 1
+wyl.page_setup.fitToHeight = 0
+wyl.sheet_properties.pageSetUpPr.fitToPage = True
 
 # ---------------- Ryczałty (§16 ust. 2, §17) ----------------
 # Ustawienia (I5, I6) + tabela wiersz w wiersz z etapami: noce w miejscowości, noclegi bez rachunku (wpisywane),
@@ -389,7 +428,7 @@ for c, w in {"A": 2, "B": 12, "C": 18, "D": 18, "E": 8, "F": 10, "G": 10, "H": 1
     ryc.column_dimensions[c].width = w
 ryc["B1"] = "Ryczałty za noclegi i dojazdy"
 ryc["B1"].font = f_title
-ryc["B2"] = "wg §16 i §17 rozporządzenia MPiPS z 29.01.2013 · kwoty w walucie kraju, przeliczane po kursie NBP jak dieta · wynik trafia do sekcji 5 Kalkulatora"
+ryc["B2"] = "wg §16 i §17 rozporządzenia MPiPS z 29.01.2013 · kwoty w walucie kraju, przeliczane po kursie NBP jak dieta · wynik trafia do sekcji 4 Kalkulatora"
 ryc["B2"].font = f_sub
 sec(ryc, 4, "1. Ustawienia", "S")
 for r, l, v, n in [
@@ -428,8 +467,8 @@ for i in range(ETAPY):
         ryc[f"{c}{r}"].alignment = Alignment(horizontal="center")
     F[f"'Ryczałty'!C{r}"] = f'=IF({on},"",Kalkulator!C{k})'
     F[f"'Ryczałty'!D{r}"] = f'=IF({on},"",IF(Kalkulator!H{k}="","",Kalkulator!H{k}))'
-    F[f"'Ryczałty'!E{r}"] = f'=IF({on},"",Kalkulator!D{w3})'
-    F[f"'Ryczałty'!F{r}"] = f'=IF({on},"",Kalkulator!E{w3})'
+    F[f"'Ryczałty'!E{r}"] = f'=IF({on},"",Wyliczenia!D{w3})'
+    F[f"'Ryczałty'!F{r}"] = f'=IF({on},"",Wyliczenia!E{w3})'
     F[f"'Ryczałty'!G{r}"] = f'=IF({on},"",XLOOKUP(Kalkulator!C{k},{KR_A},{KR("D")},0))'
     # noce: od przyjazdu do miejscowości (puste = wjazd) do wyjazdu z niej (puste = wjazd do kolejnego etapu / powrót)
     F[f"'Ryczałty'!H{r}"] = (f'=IF({on},"",IFERROR(MAX(0,INT(IF(Kalkulator!J{k}<>"",Kalkulator!J{k},{nxt}))'
@@ -438,8 +477,8 @@ for i in range(ETAPY):
     F[f"'Ryczałty'!L{r}"] = (f'=IF({on},"",IF(OR({RY_AUTO}="tak",K{r}=""),0,'
                              f'ROUND(F{r}*IF(K{r}="w jedną stronę",Parametry!$C$8,Parametry!$C$7),2)))')
     # komunikacja miejscowa: rozpoczęte doby pobytu w kraju (grupa etapów z tym samym krajem – w etapie głównym)
-    F[f"'Ryczałty'!M{r}"] = (f'=IF({on},"",IF(ISNUMBER(Kalkulator!T{w3}),'
-                             f'ROUNDUP(ROUND(Kalkulator!H{w3}*60,0)/1440,0),"↑ etap "&Kalkulator!P{w3}))')
+    F[f"'Ryczałty'!M{r}"] = (f'=IF({on},"",IF(ISNUMBER(Wyliczenia!T{w3}),'
+                             f'ROUNDUP(ROUND(Wyliczenia!H{w3}*60,0)/1440,0),"↑ etap "&Wyliczenia!P{w3}))')
     F[f"'Ryczałty'!N{r}"] = (f'=IF({on},"",IF(OR({RY_AUTO}="tak",{RY_KOM}<>"tak",NOT(ISNUMBER(M{r}))),0,'
                              f'ROUND(F{r}*Parametry!$C$9*M{r},2)))')
     # §16 ust. 1: limit dla nocy z rachunkiem = (noce − noclegi bez rachunku) × limit noclegu kraju
@@ -469,7 +508,7 @@ ryc.conditional_formatting.add(f"B{RY0}:S{RY1}", FormulaRule(formula=[f'$C{RY0}=
 for r, t in enumerate([
         "Noce w miejscowości – liczone z dat przyjazdu i wyjazdu (Kalkulator, kolumny I–J etapów). Ryczałt za nocleg bez rachunku: 25% limitu noclegu kraju (§16 ust. 2);",
         "    nie przysługuje za czas przejazdu (nocleg w pociągu, samolocie) ani gdy nocleg zapewnia pracodawca lub strona zagraniczna (§16 ust. 4).",
-        "Noclegi z rachunkiem wpisz kwotą w sekcji 5 Kalkulatora – zwrot w granicach limitu (kolumna S: noce bez ryczałtu × limit noclegu kraju, §16 ust. 1);",
+        "Noclegi z rachunkiem wpisz w tabeli w sekcji 4 Kalkulatora – zwrot w granicach limitu (kolumna S: noce bez ryczałtu × limit noclegu kraju, §16 ust. 1);",
         "    wyższy koszt tylko za zgodą pracodawcy (ustawienie I7, §16 ust. 3).",
         "Dojazd z i do dworca, lotniska: jedna dieta w miejscowości docelowej i w każdej, w której był nocleg (§17 ust. 1); tylko w jedną stronę – 50% diety (§17 ust. 2).",
         "Komunikacja miejscowa: 10% diety za każdą rozpoczętą dobę pobytu (§17 ust. 3) – liczone dla każdego kraju (etapy z tym samym krajem łącznie).",
@@ -482,9 +521,9 @@ ryc.page_setup.fitToWidth = 1
 ryc.page_setup.fitToHeight = 0
 ryc.sheet_properties.pageSetUpPr.fitToPage = True
 
-# sekcja 5: pozostałe koszty podróży – tabele noclegów wg rachunków i innych wydatków + podsumowanie do druku Delegacji
-S6 = VL + 2
-sec(kal, S6, "5. Pozostałe koszty podróży (do rachunku kosztów w arkuszu „Delegacja”)", "M")
+# sekcja 4: pozostałe koszty podróży – tabele noclegów wg rachunków i innych wydatków + podsumowanie do druku Delegacji
+S6 = PRZ["END"] + 2
+sec(kal, S6, "4. Pozostałe koszty podróży (do rachunku kosztów w arkuszu „Delegacja”)", "M")
 N_NOC, N_INNE = 8, 8      # liczba pozycji w tabelach
 
 
@@ -557,9 +596,14 @@ for i, l in enumerate(KOSZTY):
     kal[f"D{r}"].alignment = Alignment(horizontal="center")
     F[f"Kalkulator!E{r}"] = f'=IF(OR(N(C{r})=0,D{r}="",D{r}="PLN"),"",XLOOKUP(D{r},{KURS_W},{KURS_K},"brak kursu"))'
     F[f"Kalkulator!F{r}"] = f"={pln(f'C{r}', f'D{r}')}"
+    if l == "Dojazdy udokumentowane":
+        F[f"Kalkulator!F{r}"] = (f'=LET(d,{pln(f"C{r}", f"D{r}")},j,N({PRZ["JS"]}),'
+                                 f'IF(AND(N(d)=0,j=0),"",IF(d="brak kursu",d,N(d)+j)))')
 KO1 = KO0 + len(KOSZTY) - 1
 note(kal, f"G{KO['Ryczałty za dojazdy']}", "Liczone automatycznie w arkuszu „Ryczałty” (dojazd z/do dworca, komunikacja miejscowa – §17).")
-note(kal, f"G{KO['Dojazdy udokumentowane']}", "Udokumentowane koszty dojazdów na miejscu – zamiast ryczałtu na komunikację miejscową.")
+note(kal, f"G{KO['Dojazdy udokumentowane']}", "")
+F[f"Kalkulator!G{KO['Dojazdy udokumentowane']}"] = (f'=IF(N({PRZ["JS"]})>0,"W tym jazdy na miejscu – kilometrówka: "&FIXED({PRZ["JS"]},2)&" zł (sekcja 3).",'
+                                                   f'"Udokumentowane koszty dojazdów na miejscu – zamiast ryczałtu na komunikację miejscową.")')
 note(kal, f"G{KO['Noclegi – ryczałt']}", "Liczone automatycznie w arkuszu „Ryczałty” (25% limitu noclegu za nocleg bez rachunku – §16 ust. 2).")
 note(kal, f"G{KO['Inne wydatki wg załączników']}", "Suma tabeli „Inne wydatki wg załączników” powyżej.")
 KT = KO1 + 1
@@ -568,7 +612,7 @@ for c in "BCDEF":
     kal[f"{c}{KT}"].fill = fill_tot
     kal[f"{c}{KT}"].font = f_total
     kal[f"{c}{KT}"].border = box
-F[f"Kalkulator!F{KT}"] = f"=M{RS}+SUM(N{E0}:N{RET})+SUM(F{KO0}:F{KO1})"
+F[f"Kalkulator!F{KT}"] = f"=Wyliczenia!M{RS}+SUM(J{PR0}:J{PR1})+SUM(F{KO0}:F{KO1})"
 kal[f"F{KT}"].number_format = M2
 KL = KT
 
@@ -584,25 +628,28 @@ F["Kalkulator!E1"] = (
     f'IF(D{RET}="","Uzupełnij datę powrotu przez granicę",'
     f'IF(D{RET}<=MAX(D{E0}:D{E1}),"Powrót przez granicę musi być po ostatnim wjeździe",'
     # posiłków jednego rodzaju nie może być więcej niż rozpoczętych dób pobytu w danym kraju
-    f'IF(SUM((IFERROR(--Q{R0}:S{R1},0)>IFERROR(ROUNDUP(I{R0}:I{R1},0),1E9))*1)>0,"Więcej posiłków niż dni pobytu w kraju – sprawdź śniadania, obiady i kolacje",'
-    f'IF(SUM((IFERROR(--U{R0}:U{R1},0)>IFERROR(ROUNDUP(I{R0}:I{R1},0),1E9))*1)>0,"Więcej dób w szpitalu niż dni pobytu w kraju – sprawdź kolumnę „Doby w szpitalu”",'
+    f'IF(SUM((IFERROR(--Wyliczenia!Q{R0}:S{R1},0)>IFERROR(ROUNDUP(Wyliczenia!I{R0}:I{R1},0),1E9))*1)>0,"Więcej posiłków niż dni pobytu w kraju – sprawdź śniadania, obiady i kolacje",'
+    f'IF(SUM((IFERROR(--Wyliczenia!U{R0}:U{R1},0)>IFERROR(ROUNDUP(Wyliczenia!I{R0}:I{R1},0),1E9))*1)>0,"Więcej dób w szpitalu niż dni pobytu w kraju – sprawdź kolumnę „Doby w szpitalu”",'
     f'IF(SUM((IFERROR(--\'Ryczałty\'!I{RY0}:I{RY1},0)>IFERROR(--\'Ryczałty\'!H{RY0}:H{RY1},0))*1)>0,"Więcej noclegów bez rachunku niż nocy w miejscowości – arkusz Ryczałty",'
     # noclegi wg rachunków bez żadnej nocy z rachunkiem (limit = 0)
     f'IF(AND(SUM(C{NO0}:C{NO1})>0,SUM(\'Ryczałty\'!R{RY0}:R{RY1})=0),"Noclegi wg rachunków, a brak nocy z rachunkiem – sprawdź daty I–J etapów i noclegi bez rachunku (arkusz Ryczałty)",'
+    + "".join(f'IF({w_},"{k_}",' for w_, k_ in PRZ["E1"] + [(f'AND({KMON}="tak",{PRZ["KM_SUM"]}>0,{RY_AUTO}<>"tak")',
+                                "Kilometrówka, a w arkuszu Ryczałty „podróż samochodem” = nie – zmień na „tak” (§17 ust. 4)")]) +
     f'IF({DKURS}="","Uzupełnij datę przedłożenia rachunku",'
     # kurs ręczny bez daty notowania lub nr tabeli (Raport drukuje oba)
     f'IF(SUMPRODUCT(({KRF}<>"")*((({KRG}="")+({KRH}=""))>0))>0,"Kurs ręczny: uzupełnij datę notowania i nr tabeli (arkusz Kursy NBP)",'
-    f'IF(COUNTIF(M{R0}:M{R1},"brak kursu")>0,"Brak kursu NBP – sprawdź datę przedłożenia rachunku i internet albo wpisz kurs ręcznie (arkusz Kursy NBP)","OK"))))))))))))))')
+    f'IF(COUNTIF(Wyliczenia!M{R0}:M{R1},"brak kursu")>0,"Brak kursu NBP – sprawdź datę przedłożenia rachunku i internet albo wpisz kurs ręcznie (arkusz Kursy NBP)","OK"))))))))))))))'
+    + ")" * len(PRZ["E1"] + [0]))
 kontrola_e1_kolory(kal)
 
 dv(kal, '"ostatni dzień roboczy przed datą przedłożenia,w dniu daty kursu"', TRYB)
 WAL_LIST = '"' + ",".join(["PLN"] + WALUTY) + '"'
 KDOJ = KO["Dojazdy udokumentowane"]
-dv(kal, WAL_LIST, f"M{E0}:M{RET} D{NO0}:D{NO1} D{IN0}:D{IN1} D{KDOJ}")
+dv(kal, WAL_LIST, f"I{PR0}:I{PR1} D{NO0}:D{NO1} D{IN0}:D{IN1} D{KDOJ}")
 vk = DataValidation(type="decimal", operator="greaterThanOrEqual", formula1="0", allow_blank=True,
                     showErrorMessage=True, error="Wpisz kwotę ≥ 0.")
 kal.add_data_validation(vk)
-vk.add(f"L{E0}:L{RET}")
+vk.add(f"H{PR0}:H{PR1}")
 vk.add(f"C{NO0}:C{NO1}")
 vk.add(f"C{IN0}:C{IN1}")
 vk.add(f"C{KDOJ}")
@@ -611,11 +658,11 @@ v = DataValidation(type="whole", operator="greaterThanOrEqual", formula1="0", al
                    showErrorMessage=True, error="Wpisz liczbę całkowitą ≥ 0.")
 kal.add_data_validation(v)
 v.add(f"E{E0}:G{E1}")
-v.add(f"O{E0}:O{E1}")
+v.add(f"K{E0}:K{E1}")
 vn = DataValidation(type="decimal", operator="greaterThanOrEqual", formula1="0", allow_blank=True,
                     showErrorMessage=True, error="Wpisz kwotę ≥ 0 w walucie diety kraju.")
 kal.add_data_validation(vn)
-vn.add(f"V{E0}:V{E1}")
+vn.add(f"L{E0}:L{E1}")
 vd = DataValidation(type="decimal", operator="between", formula1="36526", formula2="73051", allow_blank=True,
                     showErrorMessage=True, errorTitle="Niepoprawna data",
                     error="Wpisz datę (i godzinę), np. 14.09.2026 10:30.")
@@ -629,10 +676,11 @@ kal[f"D{RET}"].comment = Comment("Podróż lądowa: przekroczenie granicy w drod
 # do wypłaty: dieta + ryczałty (wydatki bez rachunków, pokryte z własnych pieniędzy);
 # pozostałe wydatki (wg rachunków) serwisant pokrywa z zaliczki na wydatki (poza kalkulatorem)
 RYC_PLN = f"SUM(F{KO['Ryczałty za dojazdy']},F{KO['Noclegi – ryczałt']})"
-KAFLE = [("I", "J", f'="Do wypłaty – dieta"&IF($E$1<>"OK","",IFERROR(" ("&TEXTJOIN(" + ",TRUE,FILTER(FIXED(C{V0+2}:C{VL},2)&" "&B{V0+2}:B{VL},C{V0+2}:C{VL}<>0))&")",""))'
+WC, WB = f"Wyliczenia!C{V0+2}:C{VL}", f"Wyliczenia!B{V0+2}:B{VL}"
+KAFLE = [("I", "J", f'="Do wypłaty – dieta"&IF($E$1<>"OK","",IFERROR(" ("&TEXTJOIN(" + ",TRUE,FILTER(FIXED({WC},2)&" "&{WB},{WC}<>0))&")",""))'
           f'&IF({RYC_PLN}>0," + ryczałty","")',
-          f"=M{RS}+{RYC_PLN}"),
-         ("K", "L", '="Wydatki (z zaliczki na wydatki)"', f"=F{KT}-M{RS}-{RYC_PLN}"),
+          f"=Wyliczenia!M{RS}+{RYC_PLN}"),
+         ("K", "L", '="Wydatki (z zaliczki na wydatki)"', f"=F{KT}-Wyliczenia!M{RS}-{RYC_PLN}"),
          ("M", "N", '="Ogółem do rozliczenia"', f"=F{KT}")]
 kafelki(kal, F, KAFLE)
 
@@ -652,8 +700,8 @@ blad(kal, f"I{E0}:J{E1}", f'ISTEXT(I{E0})')
 for a in (WYJ, POW, DKURS):
     blad(kal, f"{a}:{chr(ord(a[0]) + 1)}{a[1:]}", f'ISTEXT(${a[0]}${a[1:]})')
 blad(kal, f"{DPOL}:G{DPOL[1:]}", f'ISTEXT(${DPOL[0]}${DPOL[1:]})')
-blad(kal, f"E{E0}:G{E1}", f'AND($C{E0}<>"",N(INDEX(Q${R0}:Q${R1},$P{R0}))>IFERROR(ROUNDUP(INDEX($I${R0}:$I${R1},$P{R0}),0),1E9))')   # więcej posiłków niż dób (w grupie etapów z tym samym krajem)
-blad(kal, f"O{E0}:O{E1}", f'AND($C{E0}<>"",N(INDEX(U${R0}:U${R1},$P{R0}))>IFERROR(ROUNDUP(INDEX($I${R0}:$I${R1},$P{R0}),0),1E9))')   # więcej dób w szpitalu niż dób pobytu
+blad(kal, f"E{E0}:G{E1}", f'AND($C{E0}<>"",N(INDEX(Wyliczenia!Q${R0}:Q${R1},Wyliczenia!$P{R0}))>IFERROR(ROUNDUP(INDEX(Wyliczenia!$I${R0}:$I${R1},Wyliczenia!$P{R0}),0),1E9))')   # więcej posiłków niż dób (w grupie etapów z tym samym krajem)
+blad(kal, f"K{E0}:K{E1}", f'AND($C{E0}<>"",N(INDEX(Wyliczenia!U${R0}:U${R1},Wyliczenia!$P{R0}))>IFERROR(ROUNDUP(INDEX(Wyliczenia!$I${R0}:$I${R1},Wyliczenia!$P{R0}),0),1E9))')   # więcej dób w szpitalu niż dób pobytu
 blad(kal, f"C{NO0}:D{NO1}", f"AND(N($C{NO0})>0,SUM('Ryczałty'!$R${RY0}:$R${RY1})=0)")   # rachunki bez nocy z rachunkiem
 blad(kal, f"D{E0}:D{E1}", f'AND($C{E0}<>"",$D{E0}="")')
 blad(kal, f"D{E0+1}:D{E1}", f'AND($C{E0+1}<>"",$D{E0+1}<>"",$D{E0+1}<=$D{E0})')
@@ -663,21 +711,24 @@ blad(kal, f"{WYJ}:{chr(ord(WYJ[0]) + 1)}{WYJ[1:]}", f'AND(${WYJ[0]}${WYJ[1:]}<>"
 blad(kal, f"{POW}:{chr(ord(POW[0]) + 1)}{POW[1:]}", f'AND(${POW[0]}${POW[1:]}<>"",$D${RET}<>"",${POW[0]}${POW[1:]}<$D${RET})')
 blad(kal, f"I{E0}:I{E1}", f'AND($I{E0}<>"",$D{E0}<>"",OR($I{E0}<$D{E0},$I{E0}>{nast}))')
 blad(kal, f"J{E0}:J{E1}", f'AND($J{E0}<>"",OR($J{E0}<IF($I{E0}<>"",$I{E0},$D{E0}),$J{E0}>{nast}))')
-blad(kal, f"M{E0}:M{RET}", f'$N{E0}="brak kursu"')
+blad(kal, f"I{PR0}:I{PR1}", f'$J{PR0}="brak kursu"')
+for rng_, w_ in PRZ["podsw"]:
+    blad(kal, rng_, w_)
+blad(ryc, "I5", f'AND(Kalkulator!{KMON}="tak",SUM(Kalkulator!$G${PR0}:$G${PR1},Kalkulator!$G${JM0}:$G${JM1})>0,$I$5<>"tak")')
 blad(kal, f"D{KO0}:D{KO1}", f'$F{KO0}="brak kursu"')
 blad(kal, f"D{NO0}:D{IN1}", f'$F{NO0}="brak kursu"')
 
 # wyszarzanie nieużywanych etapów: wiersz uaktywnia się po wybraniu kraju w poprzednim
 kal.conditional_formatting.add(f"B{E0+1}:C{E1}", FormulaRule(formula=[f'$C{E0}=""'], fill=p_off, font=f_off))
-kal.conditional_formatting.add(f"D{E0}:V{E1}", FormulaRule(formula=[f'$C{E0}=""'], fill=p_off, font=f_off))
-kal.conditional_formatting.add(f"B{R0}:M{R1}", FormulaRule(formula=[f'$C{E0}=""'], font=f_off))
-kal.conditional_formatting.add(f"B{R0}:M{R1}", FormulaRule(formula=[f'ISTEXT($I{R0})'], font=f_off))   # kontynuacja pobytu w tym samym kraju
+kal.conditional_formatting.add(f"D{E0}:L{E1}", FormulaRule(formula=[f'$C{E0}=""'], fill=p_off, font=f_off))
+for rng_, cf_ in PRZ["cf"]:   # kilometrówka wyłączona; odcinki do nieużywanych etapów
+    kal.conditional_formatting.add(rng_, cf_)
 kal.freeze_panes = "A4"
 kal.page_setup.orientation = "landscape"
 kal.page_setup.fitToWidth = 1
 kal.page_setup.fitToHeight = 0
 kal.sheet_properties.pageSetUpPr.fitToPage = True
-kal.print_area = f"A1:V{KL}"
+kal.print_area = f"A1:N{KL}"
 
 # ---------------- Raport (wydruk) ----------------
 rap.column_dimensions["A"].width = 2
@@ -751,8 +802,8 @@ rap.row_dimensions[RH].height = 30
 for i in range(ETAPY):
     r = RH + 1 + i
     # i-ty etap główny (kontynuacje pobytu w tym samym kraju są w nim wliczone); 0 = brak
-    nr_ = f'IFERROR(SMALL(IF(ISNUMBER(Kalkulator!$T${R0}:$T${R1}),ROW(Kalkulator!$T${R0}:$T${R1})-{R0-1}),{i+1}),0)'
-    kol = lambda c_: f"INDEX(Kalkulator!${c_}${R0}:${c_}${R1},nr)"
+    nr_ = f'IFERROR(SMALL(IF(ISNUMBER(Wyliczenia!$T${R0}:$T${R1}),ROW(Wyliczenia!$T${R0}:$T${R1})-{R0-1}),{i+1}),0)'
+    kol = lambda c_: f"INDEX(Wyliczenia!${c_}${R0}:${c_}${R1},nr)"
     cols = {"B": ("C", None), "C": ("F", DTR), "D": ("G", DTR), "F": ("E", "#,##0.00"),
             "G": ("I", "0.0000"), "J": ("K", "#,##0.00"), "K": ("D", None)}
     for c, (sc, fmt_) in cols.items():
@@ -771,10 +822,10 @@ for i in range(ETAPY):
         rap[f"{c}{r}"].alignment = Alignment(horizontal="left" if c == "B" else "center", vertical="center")
     rap.row_dimensions[r].height = 18
 
-# podsumowanie wg walut (wiersze sekcji 4 Kalkulatora)
-VW = f"Kalkulator!$B${V0+2}:$B${V0+1+len(WALUTY)}"
-VK = f"Kalkulator!$C${V0+2}:$C${V0+1+len(WALUTY)}"
-VR = f"Kalkulator!$D${V0+2}:$D${V0+1+len(WALUTY)}"
+# podsumowanie wg walut (arkusz „Wyliczenia”, sekcja 2)
+VW = f"Wyliczenia!$B${V0+2}:$B${VL}"
+VK = f"Wyliczenia!$C${V0+2}:$C${VL}"
+VR = f"Wyliczenia!$D${V0+2}:$D${VL}"
 RK = RH + ETAPY + 2
 r_sec(RK, "Koszty podróży")
 r_kv(RK + 1, "Należne diety w walucie:", f'=IFERROR(TEXTJOIN("; ",TRUE,FILTER(FIXED({VK},2)&" "&{VW},{VK}<>0)),"")')
@@ -782,8 +833,11 @@ r_kv(RK + 2, "Kurs średni NBP:", (
     f'=IFERROR(TEXTJOIN("; ",TRUE,FILTER(LET(w,{VW},k,{VR},'
     f'd,XLOOKUP(w,{KURS_W},\'Kursy NBP\'!$D${KRS0}:$D${KRS1}),n,XLOOKUP(w,{KURS_W},\'Kursy NBP\'!$E${KRS0}:$E${KRS1}),'
     f'"1 "&w&" = "&IF(ISNUMBER(k),FIXED(k,IF(k<0.1,6,4),TRUE),"brak kursu")&" PLN (tab. "&n&" z "&{dmy("d")}&")"),{VK}<>0)),"")'))
-r_kv(RK + 3, "Koszt całkowity w PLN:", f"=Kalkulator!M{RS}", '#,##0.00 "PLN"', bold=True)
+r_kv(RK + 3, "Koszt całkowity w PLN:", f"=Wyliczenia!M{RS}", '#,##0.00 "PLN"', bold=True)
 rap[f"B{RK+3}"].font = Font(name=FONT, size=11, bold=True)
+r_kv(RK + 4, "", f'=IF(Kalkulator!{KMON}<>"tak","",LET(km_,SUM(Kalkulator!G{PR0}:G{PR1},Kalkulator!G{JM0}:G{JM1}),FIXED(km_,IF(km_=INT(km_),0,1)))&" km – "'
+                 f'&FIXED(SUMIFS(Kalkulator!J{PR0}:J{PR1},Kalkulator!G{PR0}:G{PR1},">0")+N(Kalkulator!{PRZ["JS"]}),2)&" zł (w kosztach przejazdu i dojazdów)")')
+F[f"Raport!B{RK+4}"] = f'=IF(Kalkulator!{KMON}<>"tak","","Kilometrówka:")'
 rap[f"E{RK+3}"].font = Font(name=FONT, size=11, bold=True)
 
 RP = RK + 6
@@ -815,7 +869,7 @@ druk_delegacji(dele, F, dict(
         f'=IF(Kalkulator!E1<>"OK","UWAGA: "&Kalkulator!E1,'
         f'IF(AND({K(WYJ)}<>"",{K(WYJ)}>Kalkulator!$D${E0}),"UWAGA: wyjazd z miejscowości jest po przekroczeniu granicy",'
         f'IF(AND({K(POW)}<>"",{K(POW)}<Kalkulator!$D${RET}),"UWAGA: powrót do miejscowości jest przed przekroczeniem granicy",'
-        f'IF(COUNTIF(Kalkulator!$N${E0}:$N${RET},"brak kursu")+COUNTIF(Kalkulator!$F${KO0}:$F${KO1},"brak kursu")>0,'
+        f'IF(COUNTIF(Kalkulator!$J${PR0}:$J${PR1},"brak kursu")+COUNTIF(Kalkulator!$F${KO0}:$F${KO1},"brak kursu")>0,'
         f'"UWAGA: brak kursu NBP dla waluty kosztu – sprawdź datę przedłożenia rachunku",'
         f'IF(SUMPRODUCT((Kalkulator!$I${E0}:$I${E1}<>"")*(Kalkulator!$I${E0}:$I${E1}<Kalkulator!$D${E0}:$D${E1}))'
         f'+SUMPRODUCT((Kalkulator!$J${E0}:$J${E1}<>"")*((Kalkulator!$J${E0}:$J${E1}<IF(Kalkulator!$I${E0}:$I${E1}<>"",Kalkulator!$I${E0}:$I${E1},Kalkulator!$D${E0}:$D${E1}))'
@@ -829,18 +883,19 @@ druk_delegacji(dele, F, dict(
     PRZYJ=f'IF(Kalkulator!$I${E0}:$I${E1}="",Kalkulator!$D${E0}:$D${E1},Kalkulator!$I${E0}:$I${E1})',
     WYJAZ=(f'IF(Kalkulator!$J${E0}:$J${E1}="",IF(Kalkulator!$C${E0+1}:$C${RET}<>"",Kalkulator!$D${E0+1}:$D${RET},'
            f'Kalkulator!$D${RET}),Kalkulator!$J${E0}:$J${E1})'),
-    SRODKI=f"Kalkulator!$K${E0}:$K${RET}", KOSZTY_PRZ=f"Kalkulator!$N${E0}:$N${RET}", POWROT_IDX=ETAPY + 1,
-    DIETA=f"Kalkulator!M{RS}", KOSZTY={poz: f"Kalkulator!F{KO[poz]}" for poz in DRUK_POZYCJE}))
+    SRODKI=PRZ["SRODKI"], KOSZTY_PRZ=PRZ["KOSZTY"], POWROT_IDX=ETAPY + 1,
+    DIETA=f"Wyliczenia!M{RS}", KOSZTY={poz: f"Kalkulator!F{KO[poz]}" for poz in DRUK_POZYCJE}))
 
 # ---------------- Instrukcja ----------------
 ins.column_dimensions["A"].width = 2
 ins.column_dimensions["B"].width = 120
 txt = [
     ("Jak korzystać z kalkulatora diety zagranicznej", f_title),
-    (f"Wersja {WERSJA} z {WERSJA_DATA}: zmiana czasu letni/zimowy w czasie podróży; należność na wyżywienie od strony zagranicznej (§14 ust. 4); do 8 etapów; tabele noclegów wg rachunków i innych wydatków; pobyt w szpitalu (25% diety, §15); limit noclegów wg rachunków (§16 ust. 1 i 3); kilka miejscowości w jednym kraju liczone jako jeden pobyt; ryczałty liczone automatycznie (arkusz „Ryczałty”); kurs ręczny awaryjny; kontrola pustych etapów, posiłków i dat; druk delegacji (polecenie wyjazdu + rachunek kosztów), "
+    (f"Wersja {WERSJA} z {WERSJA_DATA}: kilometrówka (opcja, stawki w arkuszu „Parametry”) i nowy układ – przejazdy w sekcji 3, wyliczenia diety w arkuszu „Wyliczenia”; zmiana czasu letni/zimowy w czasie podróży; należność na wyżywienie od strony zagranicznej (§14 ust. 4); do 8 etapów; tabele noclegów wg rachunków i innych wydatków; pobyt w szpitalu (25% diety, §15); limit noclegów wg rachunków (§16 ust. 1 i 3); kilka miejscowości w jednym kraju liczone jako jeden pobyt; ryczałty liczone automatycznie (arkusz „Ryczałty”); kurs ręczny awaryjny; kontrola pustych etapów, posiłków i dat; druk delegacji (polecenie wyjazdu + rachunek kosztów), "
      "koszty przejazdów, noclegów i ryczałtów, kafelki z wynikiem, oznaczenie pól wymaganych i błędów, ochrona arkuszy.", f_sub),
     ("", None),
-    ("1. Arkusz „Kalkulator” – wypełniaj tylko żółte pola z niebieskim tekstem. Pozostałe komórki liczą się same.", None),
+    ("1. Arkusz „Kalkulator” – wypełniaj tylko żółte pola z niebieskim tekstem: sekcja 1 dane podróży, sekcja 2 etapy, sekcja 3 przejazdy, sekcja 4 pozostałe koszty.", None),
+    ("    Wyliczenie diety etapami i według walut jest w arkuszu „Wyliczenia” (tylko do podglądu).", None),
     ("2. Sekcja 2: każdy kraj to osobny etap. Wpisz chwilę przekroczenia granicy (samolot: start z ostatniego lotniska w kraju), np. 14.09.2026 10:30.", None),
     ("    Etap kończy się wjazdem do kolejnego kraju. W wierszu „Powrót” wpisz przekroczenie granicy PL (samolot: lądowanie w kraju).", None),
     ("    Kilka miejscowości (noclegów) w jednym kraju: wpisz je jako kolejne etapy z tym samym krajem, w kolumnie „Wjazd” – chwila wyjazdu do tej miejscowości.", None),
@@ -858,13 +913,17 @@ txt = [
     ("    Arkusze są chronione bez hasła – można wpisywać tylko w żółte pola. Żeby zmienić coś innego: Recenzja → Nie chroń arkusza.", None),
     ("6. Wydruk: przejdź do arkusza „Raport” i naciśnij Ctrl+P (albo Plik → Eksportuj → PDF). Raport mieści się na jednej stronie A4.", None),
     ("7. Druk delegacji: arkusz „Delegacja” (polecenie wyjazdu + rachunek kosztów podróży, 2 strony A4) wypełnia się sam z Kalkulatora.", None),
-    ("    Godziny przyjazdu do miejscowości i wyjazdu z niej: kolumny I–J etapów. Koszty przejazdu: kolumny K–N (wiersz „Powrót” = przejazd powrotny); noclegi wg rachunków i inne wydatki: tabele w sekcji 5 – każdy rachunek w osobnym wierszu (kwoty w walucie przeliczają się po kursie NBP).", None),
+    ("    Godziny przyjazdu do miejscowości i wyjazdu z niej: kolumny I–J etapów. Koszty przejazdu: sekcja 3 – jeden wiersz na odcinek trasy (ostatni = powrót); noclegi wg rachunków i inne wydatki: tabele w sekcji 4 – każdy rachunek w osobnym wierszu (kwoty w walucie przeliczają się po kursie NBP).", None),
     ("    Dodatkowe dane (nr polecenia, stanowisko, miejscowość wyjazdu, środki lokomocji, zaliczka) – sekcja 1 Kalkulatora; miejscowości – kolumna H etapów.", None),
-    ("8. Ryczałty: arkusz „Ryczałty” liczy je sam i przenosi do sekcji 5 Kalkulatora. Ustaw, czy podróż była samochodem (wtedy ryczałty za dojazdy nie przysługują),", None),
+    ("8. Ryczałty: arkusz „Ryczałty” liczy je sam i przenosi do sekcji 4 Kalkulatora. Ustaw, czy podróż była samochodem (wtedy ryczałty za dojazdy nie przysługują),", None),
     ("    i dla każdej miejscowości wpisz liczbę noclegów bez rachunku (25% limitu noclegu, §16 ust. 2) oraz dojazd z/do dworca lub lotniska (1 dieta, w jedną stronę 50%, §17 ust. 1–2).", None),
     ("    Komunikacja miejscowa: 10% diety za każdą rozpoczętą dobę pobytu w kraju (§17 ust. 3).", None),
-    ("9. Noclegi wg rachunków (tabela w sekcji 5): zwrot w granicach limitu noclegu kraju za noce bez ryczałtu (§16 ust. 1). Gdy rachunki przekraczają limit, do zwrotu jest limit,", None),
-    ("    chyba że w arkuszu „Ryczałty” (I7) zaznaczysz zgodę pracodawcy na wyższy koszt (§16 ust. 3). Informacja pojawia się obok kwoty w podsumowaniu sekcji 5.", None),
+    ("9. Noclegi wg rachunków (tabela w sekcji 4): zwrot w granicach limitu noclegu kraju za noce bez ryczałtu (§16 ust. 1). Gdy rachunki przekraczają limit, do zwrotu jest limit,", None),
+    ("    chyba że w arkuszu „Ryczałty” (I7) zaznaczysz zgodę pracodawcy na wyższy koszt (§16 ust. 3). Informacja pojawia się obok kwoty w podsumowaniu sekcji 4.", None),
+    ("10. Kilometrówka (opcja – zwykle wyłączona): przejazd samochodem, motocyklem lub motorowerem niebędącym własnością pracodawcy. W sekcji 3 ustaw „Kilometrówka” na „tak”,", None),
+    ("    przy odcinku wybierz pojazd i wpisz km – koszt = km × stawka za 1 km (arkusz „Parametry”, stawki maksymalne z rozporządzenia, do zmiany). Jazdy na miejscu (np. hotel – klient)", None),
+    ("    wpisz w tabeli „Jazdy na miejscu” – trafiają do „Dojazdy udokumentowane”. Na druku przy środku lokomocji pojawia się liczba km i stawka. Przy kilometrówce ustaw w arkuszu", None),
+    ("    „Ryczałty” podróż samochodem = „tak” (ryczałty za dojazdy nie przysługują, §17 ust. 4).", None),
     ("", None),
     ("Zasady obliczeń (rozporządzenie MPiPS z 29.01.2013, t.j. Dz.U. 2023 poz. 2190)", f_bold),
     ("• Czas (§12): od przekroczenia granicy w drodze za granicę do przekroczenia jej w drodze powrotnej (samolot: start–lądowanie).", None),
@@ -884,16 +943,21 @@ for i, (t, fnt) in enumerate(txt, start=1):
     ins[f"B{i}"].font = fnt or f_norm
 
 odblokuj_scalenia(wb)
-wb._sheets = [kal, ryc, rap, dele, ins, kur, kra, par]
+wb._sheets = [kal, ryc, dele, rap, wyl, ins, kur, kra, par]
 wb.active = 0
 wb.save(OUT)
 json.dump(F, open(os.path.join(HERE, "formulas.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=0)
-json.dump({"KRS0": KRS0, "KRS1": KRS1, "E0": E0, "RET": RET, "R0": R0, "RS": RS, "V0": V0, "VL": VL, "KO0": KO0, "KT": KT,
+json.dump({"KRS0": KRS0, "KRS1": KRS1, "E0": E0, "RET": RET, "PR0": PR0, "PR1": PR1, "JM0": JM0, "KO0": KO0, "KT": KT,
            "NO0": NO0, "IN0": IN0, "ETAPY": ETAPY,
+           "WYL": "Wyliczenia", "R0": R0, "RS": RS, "V0": V0, "VL": VL,   # wiersze w arkuszu „Wyliczenia”
            # pola wejściowe wg nazw – przenies_dane.ps1 kopiuje je też ze starszego układu (build/layout_<wersja>.json)
            "POLA": {**dict(PRAC=PRAC, STAN=STAN, CEL=CEL, NR=NR, DPOL=DPOL, MIEJ=MIEJ, SROD=SROD, WYJ=WYJ, POW=POW,
                            DKURS=DKURS, TRYB=TRYB, ZAL=ZAL, TERM=TERM, DOW=DOW),
-                    "ETAPY": f"C{E0}:O{E1}", "NALEZ": f"V{E0}:V{E1}", "RET_D": f"D{RET}", "RET_KM": f"K{RET}:M{RET}", "DOJ": f"C{KDOJ}:D{KDOJ}",
+                    "ETAPY": f"C{E0}:J{E1}", "SZPITAL": f"K{E0}:K{E1}", "NALEZ": f"L{E0}:L{E1}", "RET_D": f"D{RET}",
+                    "KM_ON": KMON.replace("$", ""), "PRZ_SROD": f"E{PR0}:E{PR1-1}", "PRZ_POJKM": f"F{PR0}:G{PR1-1}", "PRZ_KW": f"H{PR0}:I{PR1-1}",
+                    "PRZ_RET_SROD": f"E{PR1}", "PRZ_RET_POJKM": f"F{PR1}:G{PR1}", "PRZ_RET_KW": f"H{PR1}:I{PR1}",
+                    "JAZDY_OPIS": f"C{JM0}:C{JM1}", "JAZDY_POJKM": f"F{JM0}:G{JM1}", "KM_STAWKI": KM_S.replace("$", ""),
+                    "DOJ": f"C{KDOJ}:D{KDOJ}",
                     "NOC_OPIS": f"B{NO0}:B{NO1}", "NOC": f"C{NO0}:D{NO1}", "INNE_OPIS": f"B{IN0}:B{IN1}", "INNE": f"C{IN0}:D{IN1}",
                     "RY_SET": "Ryczałty!I5:I7", "RY_NOC": f"Ryczałty!I{RY0}:I{RY1}", "RY_DOJ": f"Ryczałty!K{RY0}:K{RY1}",
                     "KURS_R": f"Kursy NBP!F{KRS0}:H{KRS1}"},

@@ -18,20 +18,22 @@ try {
     if (-not ($wb.Worksheets | Where-Object Name -eq "Kursy NBP")) {
         # kalkulator krajowy (build_krajowa.py) – bez kursów i walut
         $L = Get-Content (Join-Path $PSScriptRoot "layout_krajowa.json") -Raw -Encoding utf8 | ConvertFrom-Json
+        $w = if ($L.WYL) { $wb.Worksheets.Item($L.WYL) } else { $k }
         "--- Wyliczenie diety (wiersz $($L.R0))"
-        ($k.Range("B$($L.R0 - 1):L$($L.R0 - 1)").Cells | ForEach-Object { $_.Text -replace "\s+", " " }) -join " | "
-        ($k.Range("B$($L.R0):L$($L.R0)").Cells | ForEach-Object { $_.Text }) -join " | "
-        $k.Range("B$($L.RN)").Text
+        ($w.Range("B$($L.R0 - 1):L$($L.R0 - 1)").Cells | ForEach-Object { $_.Text -replace "\s+", " " }) -join " | "
+        ($w.Range("B$($L.R0):L$($L.R0)").Cells | ForEach-Object { $_.Text }) -join " | "
+        $w.Range("B$($L.RN)").Text
         "--- Pozostałe koszty"
         foreach ($r in $L.KO0..$L.KT) { ($k.Range("B${r}:C${r}").Cells | ForEach-Object { $_.Text }) -join " | " }
         "--- Kafelki: " + ((("I", "K", "M") | ForEach-Object { $k.Range("${_}1").Text + " = " + $k.Range("${_}2").Text }) -join "; ")
         return
     }
     $L = Get-Content (Join-Path $PSScriptRoot "layout.json") -Raw -Encoding utf8 | ConvertFrom-Json
+    $w = $wb.Worksheets.Item($L.WYL)
     "--- Wyliczenie diety (wiersze $($L.R0)-$($L.RS))"
-    foreach ($r in $L.R0..$L.RS) { ($k.Range("B${r}:M${r}").Cells | ForEach-Object { $_.Text }) -join " | " }
+    foreach ($r in $L.R0..$L.RS) { ($w.Range("B${r}:M${r}").Cells | ForEach-Object { $_.Text }) -join " | " }
     "--- Dieta wg walut"
-    foreach ($r in ($L.V0 + 2)..$L.VL) { ($k.Range("B${r}:E${r}").Cells | ForEach-Object { $_.Text }) -join " | " }
+    foreach ($r in ($L.V0 + 2)..$L.VL) { ($w.Range("B${r}:E${r}").Cells | ForEach-Object { $_.Text }) -join " | " }
     "--- Pozostałe koszty"
     foreach ($r in $L.KO0..$L.KT) { ($k.Range("B${r}:F${r}").Cells | ForEach-Object { $_.Text }) -join " | " }
     $n = $wb.Worksheets.Item("Kursy NBP")

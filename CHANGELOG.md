@@ -2,7 +2,20 @@
 
 Numer wersji jest widoczny w nagłówku arkusza Kalkulator i w arkuszu Instrukcja. Pliki poszczególnych wersji są w [Wydaniach (Releases)](https://github.com/krystianr84/delegacja_zagraniczna_plus/releases).
 
-## Zapowiedź: 3.0 – kilometrówka
+## 3.0 (02.12.2026)
+
+**Dodano**
+- **Kilometrówka** w obu kalkulatorach (krajowy – wersja 2.0) – opcja, domyślnie wyłączona: przejazd samochodem, motocyklem lub motorowerem niebędącym własnością pracodawcy. Przy każdym odcinku trasy wybierasz pojazd (może się zmieniać) i wpisujesz km – koszt = km × stawka za 1 km. Jazdy na miejscu (np. hotel – klient) w osobnej tabeli trafiają do „Dojazdy udokumentowane”. Na druku delegacji przy środku lokomocji pojawia się liczba km i stawka, w Raporcie – łączna liczba km i kwota.
+- **Stawki za 1 km w arkuszu „Parametry”** – domyślnie maksymalne z rozporządzenia MI z 25.03.2002 (0,89 / 1,15 zł samochód do / powyżej 900 cm³, 0,69 zł motocykl, 0,42 zł motorower), do zmiany w każdej chwili; wiersz „auto elektryczne” bez stawki (przepisy jej nie przewidują).
+- Kontrole: km przy wyłączonej opcji, opcja włączona bez km, km bez pojazdu, pojazd bez stawki, km i koszt biletu w jednym odcinku; zagraniczny – kilometrówka przy „podróż samochodem = nie” (arkusz Ryczałty), krajowy – jazdy na miejscu przy ryczałcie na komunikację miejscową.
+- 15 testów regresji kilometrówki; testy kończą się błędem, gdy Excel nie otworzy pliku.
+
+**Zmieniono**
+- **Nowy układ arkuszy** (wyniki bez zmian):
+  - Kalkulator: sekcja 2 bez kolumn przejazdu (w zagranicznym „Doby w szpitalu” i „Należność na wyżywienie” stoją zaraz obok godzin), pod nią linijka z należną dietą; nowa **sekcja 3 „Przejazdy”** – jeden wiersz na odcinek trasy z trasą wpisywaną automatycznie (np. „Poznań → Monachium”), środkiem lokomocji, kosztem i walutą; pozostałe koszty to teraz sekcja 4.
+  - Nowy arkusz **„Wyliczenia”**: wyliczenie diety etap po etapie i dieta według walut (dawne sekcje 3–4 zagranicznego), w krajowym wyliczenie diety z opisem reguły.
+  - Kolejność arkuszy: Kalkulator, Ryczałty, Delegacja, Raport, Wyliczenia, Instrukcja i arkusze pomocnicze.
+- Dane z pliku w układzie 2.9 przenosi `build/przenies_dane.ps1 -ZLayout layout_2.9.json` (krajowy 1.3: `layout_krajowa_1.3.json`).
 
 W przygotowaniu: zwrot kosztów przejazdu samochodem, motocyklem lub motorowerem niebędącym własnością pracodawcy – liczba kilometrów × stawka za 1 km (nie wyższa niż stawka maksymalna z rozporządzenia; stawki edytowalne w arkuszu „Parametry”), z liczbą km i stawką na druku delegacji. Szczegóły (stawka z regulaminu firmy czy maksymalna, kilometry na odcinkach trasy czy łącznie, kalkulator krajowy) zostaną ustalone na podstawie przykładowego rozliczenia z firmy.
 

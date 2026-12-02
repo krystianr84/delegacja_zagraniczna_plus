@@ -4,6 +4,8 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side, Protecti
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.worksheet.pagebreak import Break
+from openpyxl.comments import Comment
+from copy import copy
 
 FONT = "Arial"
 f_norm = Font(name=FONT, size=10)
@@ -215,6 +217,165 @@ def slownie(x, jedn=""):
             + 'RIGHT("0"&g,2)&"/100")')
 
 
+# ---------------- kilometrówka i sekcja „Przejazdy” (oba kalkulatory) ----------------
+# Stawki maksymalne za 1 km: rozporządzenie Ministra Infrastruktury z 25.03.2002 (Dz.U. 2002 nr 27 poz. 271 ze zm.,
+# ostatnia zmiana Dz.U. 2023 poz. 5, od 17.01.2023). Dla aut elektrycznych przepisy nie przewidują stawki (projekt reformy
+# nieuchwalony) – wiersz zostaje pusty do uzupełnienia w arkuszu Parametry.
+KM_POJAZDY = [("auto ≤ 900 cm³", 0.89, "samochód osobowy o pojemności skokowej silnika do 900 cm³"),
+              ("auto > 900 cm³", 1.15, "samochód osobowy o pojemności skokowej silnika powyżej 900 cm³"),
+              ("motocykl", 0.69, "motocykl"),
+              ("motorower", 0.42, "motorower"),
+              ("auto elektryczne", None, "brak stawki w przepisach – wpisz, gdy zostanie wprowadzona (do tego czasu wybór tego pojazdu zgłasza błąd)")]
+SRC_KM = "Rozp. MI z 25.03.2002 (Dz.U. 2002 nr 27 poz. 271 ze zm., Dz.U. 2023 poz. 5), § 2"
+
+
+def stawki_km(par, r0):
+    """Tabela stawek za 1 km w arkuszu Parametry od wiersza r0 (nagłówek), nazwy w B, stawki (pola wejściowe) w C.
+    Zwraca (zakres nazw, zakres stawek) jako odwołania bezwzględne."""
+    par[f"B{r0}"] = "Kilometrówka – stawka za 1 km (zł), pojazd niebędący własnością pracodawcy"
+    par[f"B{r0}"].font = f_bold
+    for i, (n, s, opis) in enumerate(KM_POJAZDY):
+        r = r0 + 1 + i
+        par[f"B{r}"] = n
+        par[f"B{r}"].border = box
+        inp(par[f"C{r}"], s, "0.00")
+        note(par, f"D{r}", (opis + " · " + SRC_KM) if s is not None else opis)
+    r1 = r0 + len(KM_POJAZDY)
+    note(par, f"B{r1+1}", "Stawki maksymalne z rozporządzenia – możesz je zmienić (np. niższe z regulaminu firmy); zwrot = km × stawka.")
+    return f"Parametry!$B${r0+1}:$B${r1}", f"Parametry!$C${r0+1}:$C${r1}"
+
+
+def sekcja_przejazdy(ws, F, PS, n_odc, trasa, KM_N, KM_S, SROD, e0, waluta=None, pln=None, tytul="3. Przejazdy"):
+    """Sekcja przejazdów Kalkulatora od wiersza PS: przełącznik kilometrówki, odcinki trasy (n_odc wierszy, ostatni = powrót),
+    jazdy na miejscu (4 wiersze) z sumą. trasa(j) → formuła trasy odcinka j (bez „=”). waluta: lista walut do walidacji
+    (kalkulator zagraniczny, z funkcją pln(kwota, waluta)); bez niej koszt w zł.
+    Kolumny: B odcinek | C:D trasa | E środek | F pojazd | G km | H koszt (bilet) | [I waluta] | J/I koszt w zł; P (ukryta) – tekst do druku.
+    Zwraca słownik z adresami i warunkami kontroli; reguły wyszarzania (CF) zwraca w 'cf' – dodaj je po blad()."""
+    sh = ws.title
+    ON_R = PS + 1
+    PR0 = PS + 3
+    PR1 = PR0 + n_odc - 1
+    JH = PR1 + 2
+    JM0, JM1 = JH + 1, JH + 4
+    JS = JM1 + 1
+    KC = "J" if waluta else "I"            # koszt w zł (formuła)
+    NC = chr(ord(KC) + 1)                  # kolumna uwag
+    ON = f"${'E'}${ON_R}"
+    sec(ws, PS, f"{tytul} – odcinki trasy (do rachunku kosztów w arkuszu „Delegacja”)", "L" if waluta else "J")
+    ws.merge_cells(f"B{ON_R}:D{ON_R}")
+    ws[f"B{ON_R}"] = "Kilometrówka – pojazd niebędący własnością pracodawcy (km × stawka)?"
+    ws[f"B{ON_R}"].font = f_bold
+    inp(ws[f"E{ON_R}"], "nie")
+    ws[f"E{ON_R}"].alignment = Alignment(horizontal="center")
+    dv(ws, '"nie,tak"', f"E{ON_R}")
+    note(ws, f"F{ON_R}", "„tak” – przy odcinkach i jazdach na miejscu wybierz pojazd i wpisz km; koszt liczy się sam (stawki: arkusz „Parametry”).")
+    cols = "BCDEFGH" + ("I" if waluta else "") + KC
+    hdr(ws, PS + 2, cols, ["Odcinek", "Trasa", "", "Środek lokomocji", "Pojazd (kilometrówka)", "km",
+                           "Koszt (bilet itp.)"] + (["Waluta"] if waluta else []) + ["Koszt (zł)"], 30)
+    ws.merge_cells(f"C{PS+2}:D{PS+2}")
+    ws[f"E{PS+2}"].comment = Comment("Puste = środek lokomocji z sekcji 1.", sh)
+    ws[f"H{PS+2}"].comment = Comment("Koszt biletu, paliwa itp. – przy odcinku bez kilometrówki.", sh)
+    stawka = lambda r: f"XLOOKUP($F{r},{KM_N},{KM_S},0)"
+    km_on = lambda r: f'AND({ON}="tak",N($G{r})>0)'
+    kmk = lambda r: f"ROUND($G{r}*{stawka(r)},2)"
+    for j in range(n_odc):
+        r = PR0 + j
+        ws[f"B{r}"] = "Powrót" if j == n_odc - 1 else f"Odcinek {j+1}"
+        ws[f"B{r}"].border = box
+        ws[f"B{r}"].alignment = Alignment(horizontal="center")
+        ws.merge_cells(f"C{r}:D{r}")
+        out(ws[f"C{r}"])
+        ws[f"C{r}"].alignment = Alignment(horizontal="left", shrink_to_fit=True)
+        ws[f"D{r}"]._style = copy(ws[f"C{r}"]._style)
+        F[f"{sh}!C{r}"] = "=" + trasa(j)
+        for c in "EF":
+            inp(ws[f"{c}{r}"])
+            ws[f"{c}{r}"].alignment = Alignment(horizontal="center", shrink_to_fit=True)
+        inp(ws[f"G{r}"], fmt="General")
+        inp(ws[f"H{r}"], fmt=M2)
+        out(ws[f"{KC}{r}"], M2)
+        if waluta:
+            inp(ws[f"I{r}"], "PLN")
+            ws[f"I{r}"].alignment = Alignment(horizontal="center")
+            F[f"{sh}!{KC}{r}"] = f"=IF({km_on(r)},{kmk(r)},{pln(f'H{r}', f'I{r}')})"
+        else:
+            F[f"{sh}!{KC}{r}"] = f'=IF({km_on(r)},{kmk(r)},IF(N(H{r})=0,"",H{r}))'
+        # do druku: środek lokomocji, przy kilometrówce z liczbą km i stawką (przypis na druku)
+        F[f"{sh}!P{r}"] = (f'=IF({km_on(r)},IF(E{r}="",{SROD},E{r})&" "&G{r}&" km × "&FIXED({stawka(r)},2)&" zł",E{r}&"")')
+    note(ws, f"{NC}{PR0}", "Koszt biletu, paliwa itp. dla odcinka – trafia do kolumny „Koszty przejazdu” na druku delegacji.")
+    note(ws, f"{NC}{PR1}", "Powrót: z ostatniej miejscowości do miejscowości wyjazdu (sekcja 1).")
+    # jazdy na miejscu (np. hotel – klient) pojazdem prywatnym → „Dojazdy udokumentowane”
+    hdr(ws, JH, cols, ["Jazdy na miejscu", "Opis (np. hotel – klient, 3 dni)", "", "", "Pojazd (kilometrówka)", "km", ""]
+        + ([""] if waluta else []) + ["Kwota (zł)"], 30)
+    ws.merge_cells(f"C{JH}:E{JH}")
+    for i in range(4):
+        r = JM0 + i
+        ws[f"B{r}"] = f"Jazda {i+1}"
+        ws[f"B{r}"].border = box
+        ws[f"B{r}"].alignment = Alignment(horizontal="center")
+        ws.merge_cells(f"C{r}:E{r}")
+        inp(ws[f"C{r}"])
+        for c in "DE":
+            ws[f"{c}{r}"]._style = copy(ws[f"C{r}"]._style)
+        inp(ws[f"F{r}"])
+        ws[f"F{r}"].alignment = Alignment(horizontal="center", shrink_to_fit=True)
+        inp(ws[f"G{r}"], fmt="General")
+        for c in "HI"[:2 if waluta else 1]:
+            ws[f"{c}{r}"].border = box
+            ws[f"{c}{r}"].fill = fill_off
+        out(ws[f"{KC}{r}"], M2)
+        F[f"{sh}!{KC}{r}"] = f'=IF({km_on(r)},{kmk(r)},"")'
+    ws[f"B{JS}"] = "Razem jazdy na miejscu"
+    ws[f"B{JS}"].font = f_bold
+    out(ws[f"{KC}{JS}"], M2, bold=True)
+    F[f"{sh}!{KC}{JS}"] = f"=SUM({KC}{JM0}:{KC}{JM1})"
+    note(ws, f"{NC}{JM0}", "Kilometrówka za jazdy na miejscu (np. hotel – klient) – trafia do pozycji „Dojazdy udokumentowane”.")
+    ws.column_dimensions["P"].hidden = True
+    dv(ws, KM_N, f"F{PR0}:F{PR1} F{JM0}:F{JM1}")
+    vkm = DataValidation(type="decimal", operator="greaterThanOrEqual", formula1="0", allow_blank=True,
+                         showErrorMessage=True, error="Wpisz liczbę km ≥ 0.")
+    ws.add_data_validation(vkm)
+    vkm.add(f"G{PR0}:G{PR1}")
+    vkm.add(f"G{JM0}:G{JM1}")
+    # kontrole (warunki dla kontroli E1 i podświetleń)
+    KMR = (f"G{PR0}:G{PR1}", f"G{JM0}:G{JM1}")
+    POJ = (f"F{PR0}:F{PR1}", f"F{JM0}:F{JM1}")
+    km_sum = f"SUM({KMR[0]},{KMR[1]})"
+    bez_poj = "+".join(f"SUMPRODUCT(ISNUMBER({k})*({k}>0)*({p}=\"\"))" for k, p in zip(KMR, POJ))
+    bez_st = "+".join(f"SUMPRODUCT(ISNUMBER({k})*({k}>0)*({p}<>\"\")*(XLOOKUP({p},{KM_N},{KM_S},0)<=0))"
+                      for k, p in zip(KMR, POJ))
+    oba = f"SUMPRODUCT(ISNUMBER({KMR[0]})*({KMR[0]}>0)*ISNUMBER(H{PR0}:H{PR1})*(H{PR0}:H{PR1}>0))"
+    E1 = [
+        (f'AND({ON}<>"tak",{km_sum}>0)', "Wpisano kilometry, a kilometrówka jest wyłączona – włącz ją w sekcji 3 albo usuń km"),
+        (f'AND({ON}="tak",{km_sum}=0)', "Kilometrówka włączona – wpisz km przy odcinkach lub jazdach na miejscu albo ją wyłącz"),
+        (f'AND({ON}="tak",{bez_poj}>0)', "Wybierz pojazd przy każdym odcinku i jeździe z kilometrami (sekcja 3)"),
+        (f'AND({ON}="tak",{bez_st}>0)', "Brak stawki za 1 km dla wybranego pojazdu – wpisz ją w arkuszu Parametry"),
+        (f'AND({ON}="tak",{oba}>0)', "Odcinek z kilometrami ma też wpisany koszt biletu – zostaw jedno"),
+    ]
+    G_ = lambda r: f"$G{r}"
+    podsw = []   # (zakres, warunek dla lewego górnego rogu) – dla blad()
+    for r0_, r1_ in ((PR0, PR1), (JM0, JM1)):
+        podsw += [(f"G{r0_}:G{r1_}", f'AND({ON}<>"tak",N({G_(r0_)})>0)'),
+                  (f"F{r0_}:F{r1_}", f'AND({ON}="tak",N({G_(r0_)})>0,$F{r0_}="")'),
+                  (f"F{r0_}:F{r1_}", f'AND({ON}="tak",N({G_(r0_)})>0,$F{r0_}<>"",IFERROR(INDEX({KM_S},MATCH($F{r0_},{KM_N},0)),0)<=0)')]   # w CF bez XLOOKUP (wymagałby _xlfn.)
+    podsw += [(f"H{PR0}:H{PR1}", f'AND({ON}="tak",N($G{PR0})>0,N($H{PR0})>0)'),
+              (f"E{ON_R}", f'AND({ON}="tak",{km_sum.replace("G", "$G")}=0)')]
+    cf = [(f"F{PR0}:G{PR1} F{JM0}:G{JM1} C{JM0}:E{JM1}", FormulaRule(formula=[f'{ON}<>"tak"'], fill=p_off, font=f_off)),
+          (f"B{PR0}:{KC}{PR1-1}", FormulaRule(formula=[f'$C{e0}=""'], fill=p_off, font=f_off))]   # odcinki do nieużywanych etapów
+    KM_ZL = f'IF({ON}<>"tak",0,SUMIFS({KC}{PR0}:{KC}{PR1},G{PR0}:G{PR1},">0")+N({KC}{JS}))'
+    return dict(ON=ON, ON_R=ON_R, PR0=PR0, PR1=PR1, JH=JH, JM0=JM0, JM1=JM1, JS=f"{KC}{JS}", JS_R=JS, KC=KC, END=JS,
+                SRODKI=f"{sh}!$P${PR0}:$P${PR1}", KOSZTY=f"{sh}!${KC}${PR0}:${KC}${PR1}", KM_SUM=km_sum, KM_ZL=KM_ZL,
+                KMJ=f"SUM({KMR[1]})", E1=E1, podsw=podsw, cf=cf)
+
+
+def e1_lancuch(warunki, koniec='"OK"'):
+    """Zagnieżdżone IF dla kontroli E1: [(warunek, komunikat), …] → IF(w1,"k1",IF(w2,"k2",…,koniec))."""
+    s = koniec
+    for w, k in reversed(warunki):
+        s = f'IF({w},"{k}",{s})'
+    return s
+
+
 # ---------------- druk delegacji ----------------
 DRUK_POZYCJE = ["Ryczałty za dojazdy", "Dojazdy udokumentowane", "Noclegi wg rachunków", "Noclegi – ryczałt",
                 "Inne wydatki wg załączników"]
@@ -355,7 +516,7 @@ def druk_delegacji(dele, F, p):
     NT = max(8, p["POWROT_IDX"])   # wiersze trasy: dom → miejscowości → dom (co najmniej 8, jak na wzorze druku)
     T0, T1 = H2 + 1, H2 + NT
     frame(f"B{H1}:I{T1}", inner=True)
-    hgt(range(T0, T1 + 1), 17)
+    hgt(range(T0, T1 + 1), 20)   # 2 linie w „Środki lokomocji” (kilometrówka: km i stawka)
     for i in range(1, NT + 1):
         r = T0 + i - 1
         L = (f'LET(n,{p["N_ET"]},i,{i},p,{MIEJSCA},dom,{DOM},pocz,{START},kon,{KONIEC},puste,OR(n=0,i>n+1),'
@@ -377,6 +538,7 @@ def druk_delegacji(dele, F, p):
         for c in "BCDEFGHI":
             dele[f"{c}{r}"].font = Font(name=FONT, size=8)
             dele[f"{c}{r}"].alignment = Alignment(horizontal="center", vertical="center", shrink_to_fit=True)
+        dele[f"H{r}"].alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
     # zestawienie kosztów (prawa strona) i pola sprawdzających (lewa strona)
     Z = T1 + 1
